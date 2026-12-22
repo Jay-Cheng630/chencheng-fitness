@@ -11,6 +11,12 @@ if errorlevel 1 (
 python -m venv .venv
 if errorlevel 1 goto failed
 :dependencies
+.venv\Scripts\python.exe -m pip --version >nul 2>&1
+if not errorlevel 1 goto check_dependencies
+echo Preparing pip for the project environment...
+.venv\Scripts\python.exe -m ensurepip --upgrade
+if errorlevel 1 goto failed
+:check_dependencies
 if not exist .venv\requirements.installed goto install
 fc /b requirements.txt .venv\requirements.installed >nul 2>&1
 if not errorlevel 1 goto launch
