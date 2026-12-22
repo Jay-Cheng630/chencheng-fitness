@@ -1,0 +1,1 @@
+document.querySelectorAll('form[method="post"]').forEach(form=>form.addEventListener('submit',event=>{if(form.dataset.confirm&&!confirm(form.dataset.confirm)){event.preventDefault();return}form.querySelectorAll('button').forEach(b=>b.disabled=true);setTimeout(()=>form.querySelectorAll('button').forEach(b=>b.disabled=false),8000)}));
