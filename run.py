@@ -1,39 +1,49 @@
-import argparse,getpass,socket,threading,webbrowser
-from werkzeug.security import generate_password_hash
-from werkzeug.serving import make_server
-from app import create_app,ROOT
-from db import connect,initialize
-from business import *
+import argparse
+import ctypes
+import logging
+import os
+import sys
+from pathlib import Path
+from PySide6.QtCore import QLockFile, QStandardPaths
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
+from desktop import Login, Window, STYLE
+from store import Store, seed_demo
+
+VERSION='1.0.0'
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--demo',action='store_true'); p.add_argument('--seed-demo',action='store_true'); p.add_argument('--port',type=int,default=5000); p.add_argument('--no-browser',action='store_true'); args=p.parse_args()
-    path=ROOT/'instance'/('demo.db' if args.demo or args.seed_demo else 'fitness.db'); initialize(path)
-    with connect(path) as d:
-        if not d.execute('SELECT 1 FROM admins').fetchone():
-            print('首次使用：创建管理员（密码不会显示）')
-            name=input('用户名：').strip()
-            if not name: raise SystemExit('用户名不能为空')
-            password=getpass.getpass('密码（至少8位）：')
-            if len(password)<8 or password!=getpass.getpass('再次输入：'): raise SystemExit('密码不足8位或两次输入不一致')
-            d.execute('INSERT INTO admins VALUES(?,?)',(name,generate_password_hash(password)))
-    if args.seed_demo:
-        with connect(path) as d:
-            if d.execute('SELECT 1 FROM members').fetchone(): raise SystemExit('演示库已有数据；停止程序后备份并手动删除 instance/demo.db，再重新初始化。')
-            for i in range(12):
-                d.execute('INSERT INTO members(number,name,phone,active,created) VALUES(?,?,?,?,?)',(uid('M'),f'演示会员{i+1:02}',f'1390000{i:04}',0 if i==7 else 1,stamp()))
-            d.commit()
-            for i in range(12):
-                start=today()+timedelta(days=(-40 if i==1 else 5 if i==2 else -27 if i==5 else -2))
-                purchase(d,i+1,4 if i in (3,4) else 1,start,29900 if i in (3,4) else 19900,'现金','演示数据',uid('D'))
-            purchase(d,1,4,today(),29900,'微信','演示多卡',uid('D'))
-            d.execute('UPDATE cards SET remaining=0 WHERE member_id=5'); d.commit()
-            for i in (1,4,6): checkin(d,i,uid('V'))
-        print('演示数据已生成：',path); return
-    app=create_app(path)
-    try: server=make_server('127.0.0.1',args.port,app,threaded=True)
-    except (OSError,SystemExit): raise SystemExit(f'端口 {args.port} 已被占用，请使用 --port 指定其他端口。')
-    url=f'http://127.0.0.1:{args.port}'; print('陈程健身：',url)
-    if not args.no_browser: threading.Timer(0.7,lambda:webbrowser.open(url)).start()
-    server.serve_forever()
+    parser=argparse.ArgumentParser(); parser.add_argument('--demo',action='store_true'); args=parser.parse_args()
+    if sys.platform=='win32': ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('ChenCheng.Fitness.Desktop.1')
+    app=QApplication(sys.argv); app.setApplicationName('ChenChengFitness'); app.setOrganizationName('ChenCheng'); app.setApplicationVersion(VERSION)
+    app.setStyle('Fusion'); app.setStyleSheet(STYLE); app.setQuitOnLastWindowClosed(False)
+    data_dir=Path(os.environ.get('LOCALAPPDATA',QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation)))/'ChenChengFitness'
+    for folder in ('data','logs','config','backups'): (data_dir/folder).mkdir(parents=True,exist_ok=True)
+    from logging.handlers import RotatingFileHandler
+    handler=RotatingFileHandler(data_dir/'logs'/'desktop.log',maxBytes=2000000,backupCount=3,encoding='utf-8')
+    logging.basicConfig(handlers=[handler],level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
+    def report_error(kind, error, trace):
+        logging.error('界面异常', exc_info=(kind,error,trace))
+        QMessageBox.critical(None,'操作失败','请重试；如反复出现，请查看日志：'+str(data_dir/'logs'/'desktop.log'))
+    sys.excepthook=report_error
+    lock=QLockFile(str(data_dir/'config'/('demo.lock' if args.demo else 'fitness.lock')))
+    if not lock.tryLock(100): QMessageBox.information(None,'陈程健身','程序已在运行，请切换到已有窗口。'); return 0
+    try:
+        store=Store(data_dir/'data'/('demo.db' if args.demo else 'fitness.db'))
+        if args.demo: seed_demo(store)
+        while True:
+            login=Login(store)
+            if login.exec()!=QDialog.DialogCode.Accepted: break
+            window=Window(store,data_dir,args.demo); window.show()
+            from PySide6.QtCore import QEventLoop
+            loop=QEventLoop()
+            window.setAttribute(__import__('PySide6.QtCore',fromlist=['Qt']).Qt.WidgetAttribute.WA_DeleteOnClose)
+            window.destroyed.connect(loop.quit); loop.exec()
+            if not window.logged_out: break
+        return 0
+    except Exception:
+        logging.exception('启动失败')
+        QMessageBox.critical(None,'启动失败',f'无法启动陈程健身。请查看日志：\n{data_dir / "logs" / "desktop.log"}')
+        return 1
+    finally: lock.unlock()
 
-if __name__=='__main__': main()
+if __name__=='__main__': sys.exit(main())

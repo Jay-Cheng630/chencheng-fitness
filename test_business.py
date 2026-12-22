@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import timedelta
 from concurrent.futures import ThreadPoolExecutor
 from werkzeug.security import generate_password_hash
-from app import create_app
+from store import Store
 from db import connect,initialize
 from business import *
 
@@ -13,19 +13,16 @@ class Rules(unittest.TestCase):
   with connect(self.path) as d:
    d.execute('INSERT INTO admins VALUES(?,?)',('admin',generate_password_hash('test-password')))
    d.execute('INSERT INTO members(number,name,phone,created) VALUES(?,?,?,?)',('M1','演示测试','13900000000',stamp()))
-  self.app=create_app(self.path); self.app.testing=True; self.client=self.app.test_client()
+  self.store=Store(self.path)
  def tearDown(self): self.tmp.cleanup()
  def buy(self,plan=1,start=None,token='buy'):
   with connect(self.path) as d: purchase(d,1,plan,start or today(),19900,'现金','',token)
- def test_routes_and_auth(self):
-  self.assertEqual(self.client.get('/members').status_code,302)
-  self.client.get('/login')
-  with self.client.session_transaction() as s: csrf=s['csrf']
-  self.assertEqual(self.client.post('/login',data={'csrf':csrf,'name':'admin','password':'test-password'}).status_code,302)
-  self.buy()
-  for url in ['/','/members','/plans','/purchase','/checkin?q=演示','/records/cards','/records/sales','/records/visits','/members?export=1']:
-   self.assertEqual(self.client.get(url).status_code,200,url)
-  self.assertEqual(self.client.post('/members',data={}).status_code,400)
+ def test_login_and_validation(self):
+  self.store.login('admin','test-password')
+  with self.assertRaises(ValueError): self.store.login('admin','wrong')
+  with self.assertRaises(ValueError): self.store.save_member('测试','13900000000','','')
+  with self.assertRaises(ValueError): self.store.save_plan('','次卡','20',30,0)
+  self.assertEqual(len(self.store.members('演示')),1)
  def test_purchase_snapshot_duplicate_and_dates(self):
   self.buy(); self.buy()
   with connect(self.path) as d:

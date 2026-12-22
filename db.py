@@ -27,7 +27,9 @@ def connect(path):
 def initialize(path):
     Path(path).parent.mkdir(parents=True,exist_ok=True)
     with connect(path) as db:
+        version = db.execute('PRAGMA user_version').fetchone()[0]
+        if version > 1: raise ValueError('数据库版本较新，请升级程序后再打开')
         db.executescript(SCHEMA)
+        db.execute('PRAGMA user_version=1')
         if not db.execute('SELECT 1 FROM plans').fetchone():
             db.executemany('INSERT INTO plans(name,kind,price,days,uses) VALUES(?,?,?,?,?)', [('月卡','期限卡',19900,30,None),('季卡','期限卡',49900,90,None),('年卡','期限卡',169900,365,None),('十次卡','次卡',29900,90,10)])
-
