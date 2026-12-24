@@ -21,12 +21,13 @@ class DatabaseSchemaTest {
                 "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = 'PUBLIC' ORDER BY TABLE_NAME",
                 String.class);
 
-        assertThat(tables).contains("ADMINS", "MEMBERS", "PLANS", "CARDS", "SALES", "VISITS");
+        assertThat(tables).contains(
+                "ADMINS", "MEMBERS", "CARD_TYPES", "MEMBER_CARDS", "TRANSACTIONS", "CHECK_INS");
     }
 
     @Test
-    void seedsDefaultPlans() {
-        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM plans", Integer.class);
+    void seedsDefaultCardTypes() {
+        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM card_types", Integer.class);
 
         assertThat(count).isEqualTo(4);
     }

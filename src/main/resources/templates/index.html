@@ -23,7 +23,7 @@
             <span class="nav-item disabled">办卡与续费 <em>后续</em></span>
             <span class="nav-item disabled">到店打卡 <em>后续</em></span>
             <span class="nav-item disabled">记录查询 <em>后续</em></span>
-            <span class="nav-item disabled">套餐管理 <em>后续</em></span>
+            <span class="nav-item disabled">卡种管理 <em>后续</em></span>
         </nav>
 
         <div class="sidebar-foot">
@@ -34,23 +34,23 @@
     <div class="main">
         <header class="topbar">
             <div class="page-title">首页</div>
-            <div class="topbar-note">第 1 阶段：项目初始化</div>
+            <div class="topbar-note">第 2 阶段：数据库与后端基础</div>
         </header>
 
         <main class="content">
             <section class="welcome card">
                 <div>
                     <h1>欢迎使用陈程健身管理系统</h1>
-                    <p>当前版本完成了项目骨架、数据库表和首页布局。会员、办卡、打卡等业务功能会在后续阶段接入。</p>
+                    <p>当前版本完成了数据库表、基础后端接口和首页骨架。登录和页面表单会在后续阶段接入。</p>
                 </div>
-                <div class="stage-badge">骨架已启动</div>
+                <div class="stage-badge">后端基础已就绪</div>
             </section>
 
             <section class="stats">
                 <div class="stat-card">
                     <div class="stat-label">今日到店</div>
                     <div class="stat-value">—</div>
-                    <div class="stat-note">人次，打卡功能接入后统计</div>
+                    <div class="stat-note">人次，页面接入后显示统计</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-label">有效会员</div>
@@ -73,19 +73,19 @@
                 <div class="card">
                     <h2>本阶段已完成</h2>
                     <ul class="check-list">
-                        <li>需求分析：角色、卡规则、业务流程和异常情况</li>
-                        <li>数据库表：会员、套餐、会员卡、交易、打卡、管理员</li>
-                        <li>Java 工程骨架：Spring Boot + Thymeleaf + JdbcTemplate</li>
-                        <li>首页布局和公共样式</li>
+                        <li>数据库表：会员、卡种、会员卡、交易、打卡、管理员</li>
+                        <li>后端分层：Controller、Service、Repository、Model</li>
+                        <li>已实现会员登记、卡种管理、办卡续费、到店打卡接口</li>
+                        <li>Spring Boot 工程骨架、首页布局和自动测试</li>
                     </ul>
                 </div>
                 <div class="card">
                     <h2>下一步计划</h2>
                     <ul class="plan-list">
                         <li>管理员首次创建和登录</li>
-                        <li>会员管理：搜索、新增、编辑、启停</li>
-                        <li>套餐管理：新增、改价、停用</li>
-                        <li>办卡、续费与到店打卡</li>
+                        <li>Thymeleaf 页面表单接入</li>
+                        <li>首页真实统计和到期提醒</li>
+                        <li>记录查询与 CSV 导出</li>
                     </ul>
                 </div>
             </section>
@@ -97,7 +97,7 @@
                 </div>
                 <div class="empty-state">
                     <div class="empty-title">暂无打卡记录</div>
-                    <div class="empty-desc">到店打卡功能接入后，这里会显示今天的到店会员、卡号和打卡时间。</div>
+                    <div class="empty-desc">页面接入打卡功能后，这里会显示今天的到店会员、卡号和打卡时间。</div>
                 </div>
             </section>
         </main>

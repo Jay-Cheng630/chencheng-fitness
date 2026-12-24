@@ -1,0 +1,131 @@
+package com.chencheng.fitness.repository;
+
+import com.chencheng.fitness.model.MemberCard;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public class MemberCardRepository {
+
+    private static final String COLUMNS =
+            "id, card_number, member_id, card_type_id, card_type_name, card_kind, price_cents, "
+                    + "valid_days, total_uses, remaining_uses, start_date, end_date, status, created_at";
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public MemberCardRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public Optional<MemberCard> findById(long id) {
+        List<MemberCard> list = jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM member_cards WHERE id = ?",
+                this::mapRow, id);
+        return list.stream().findFirst();
+    }
+
+    public List<MemberCard> findByMemberId(long memberId) {
+        return jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM member_cards WHERE member_id = ? ORDER BY id DESC",
+                this::mapRow, memberId);
+    }
+
+    public List<MemberCard> findAll() {
+        return jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM member_cards ORDER BY id DESC",
+                this::mapRow);
+    }
+
+    public int countByMemberId(long memberId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM member_cards WHERE member_id = ?",
+                Integer.class, memberId);
+        return count == null ? 0 : count;
+    }
+
+    public int countOverlapping(long memberId, LocalDate startDate, LocalDate endDate) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM member_cards "
+                        + "WHERE member_id = ? AND start_date <= ? AND end_date >= ?",
+                Integer.class, memberId, Date.valueOf(endDate), Date.valueOf(startDate));
+        return count == null ? 0 : count;
+    }
+
+    public long insert(MemberCard card) {
+        String sql = "INSERT INTO member_cards (card_number, member_id, card_type_id, card_type_name, "
+                + "card_kind, price_cents, valid_days, total_uses, remaining_uses, start_date, end_date, status) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(sql, new String[]{"ID"});
+            ps.setString(1, card.getCardNumber());
+            ps.setLong(2, card.getMemberId());
+            ps.setLong(3, card.getCardTypeId());
+            ps.setString(4, card.getCardTypeName());
+            ps.setString(5, card.getCardKind());
+            ps.setInt(6, card.getPriceCents());
+            ps.setInt(7, card.getValidDays());
+            if (card.getTotalUses() == null) {
+                ps.setNull(8, java.sql.Types.INTEGER);
+            } else {
+                ps.setInt(8, card.getTotalUses());
+            }
+            if (card.getRemainingUses() == null) {
+                ps.setNull(9, java.sql.Types.INTEGER);
+            } else {
+                ps.setInt(9, card.getRemainingUses());
+            }
+            ps.setDate(10, Date.valueOf(card.getStartDate()));
+            ps.setDate(11, Date.valueOf(card.getEndDate()));
+            ps.setString(12, card.getStatus());
+            return ps;
+        }, keyHolder);
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException("未能获取新会员卡的主键");
+        }
+        return key.longValue();
+    }
+
+    public int decrementRemainingUses(long cardId) {
+        return jdbcTemplate.update(
+                "UPDATE member_cards SET remaining_uses = remaining_uses - 1 "
+                        + "WHERE id = ? AND remaining_uses > 0 AND status = '正常'",
+                cardId);
+    }
+
+    public int updateStatus(long cardId, String status) {
+        return jdbcTemplate.update(
+                "UPDATE member_cards SET status = ? WHERE id = ?",
+                status, cardId);
+    }
+
+    private MemberCard mapRow(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+        MemberCard card = new MemberCard();
+        card.setId(rs.getLong("id"));
+        card.setCardNumber(rs.getString("card_number"));
+        card.setMemberId(rs.getLong("member_id"));
+        card.setCardTypeId(rs.getLong("card_type_id"));
+        card.setCardTypeName(rs.getString("card_type_name"));
+        card.setCardKind(rs.getString("card_kind"));
+        card.setPriceCents(rs.getInt("price_cents"));
+        card.setValidDays(rs.getInt("valid_days"));
+        Object totalUses = rs.getObject("total_uses");
+        card.setTotalUses(totalUses == null ? null : ((Number) totalUses).intValue());
+        Object remainingUses = rs.getObject("remaining_uses");
+        card.setRemainingUses(remainingUses == null ? null : ((Number) remainingUses).intValue());
+        card.setStartDate(rs.getObject("start_date", LocalDate.class));
+        card.setEndDate(rs.getObject("end_date", LocalDate.class));
+        card.setStatus(rs.getString("status"));
+        card.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
+        return card;
+    }
+}

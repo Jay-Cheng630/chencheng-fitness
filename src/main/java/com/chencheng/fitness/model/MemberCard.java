@@ -1,0 +1,134 @@
+package com.chencheng.fitness.model;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+public class MemberCard {
+
+    private Long id;
+    private String cardNumber;
+    private Long memberId;
+    private Long cardTypeId;
+    private String cardTypeName;
+    private String cardKind;
+    private Integer priceCents;
+    private Integer validDays;
+    private Integer totalUses;
+    private Integer remainingUses;
+    private LocalDate startDate;
+    private LocalDate endDate;
+    private String status;
+    private LocalDateTime createdAt;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getCardNumber() {
+        return cardNumber;
+    }
+
+    public void setCardNumber(String cardNumber) {
+        this.cardNumber = cardNumber;
+    }
+
+    public Long getMemberId() {
+        return memberId;
+    }
+
+    public void setMemberId(Long memberId) {
+        this.memberId = memberId;
+    }
+
+    public Long getCardTypeId() {
+        return cardTypeId;
+    }
+
+    public void setCardTypeId(Long cardTypeId) {
+        this.cardTypeId = cardTypeId;
+    }
+
+    public String getCardTypeName() {
+        return cardTypeName;
+    }
+
+    public void setCardTypeName(String cardTypeName) {
+        this.cardTypeName = cardTypeName;
+    }
+
+    public String getCardKind() {
+        return cardKind;
+    }
+
+    public void setCardKind(String cardKind) {
+        this.cardKind = cardKind;
+    }
+
+    public Integer getPriceCents() {
+        return priceCents;
+    }
+
+    public void setPriceCents(Integer priceCents) {
+        this.priceCents = priceCents;
+    }
+
+    public Integer getValidDays() {
+        return validDays;
+    }
+
+    public void setValidDays(Integer validDays) {
+        this.validDays = validDays;
+    }
+
+    public Integer getTotalUses() {
+        return totalUses;
+    }
+
+    public void setTotalUses(Integer totalUses) {
+        this.totalUses = totalUses;
+    }
+
+    public Integer getRemainingUses() {
+        return remainingUses;
+    }
+
+    public void setRemainingUses(Integer remainingUses) {
+        this.remainingUses = remainingUses;
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
+    }
+
+    public void setEndDate(LocalDate endDate) {
+        this.endDate = endDate;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(LocalDateTime createdAt) {
+        this.createdAt = createdAt;
+    }
+}
