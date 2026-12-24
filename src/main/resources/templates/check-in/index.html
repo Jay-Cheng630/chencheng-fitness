@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>到店打卡 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('checkin')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title">到店打卡</div>
+            <div class="topbar-note">第 5 阶段：到店打卡</div>
+        </header>
+
+        <main class="content">
+            <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+            <div th:if="${resultName != null}" class="alert alert-success checkin-result">
+                <div class="checkin-result-title">打卡成功</div>
+                <div class="checkin-result-grid">
+                    <div>
+                        <span class="checkin-result-label">会员姓名</span>
+                        <strong th:text="${resultName}">会员姓名</strong>
+                    </div>
+                    <div>
+                        <span class="checkin-result-label">打卡时间</span>
+                        <strong th:text="${resultTime}">2026-12-24 10:00:00</strong>
+                    </div>
+                    <div>
+                        <span class="checkin-result-label">本次使用</span>
+                        <strong th:text="${resultCard}">次卡（C...）</strong>
+                    </div>
+                    <div>
+                        <span class="checkin-result-label">剩余次数</span>
+                        <strong th:text="${resultRemaining}">9 次</strong>
+                    </div>
+                </div>
+            </div>
+
+            <section class="card">
+                <div class="card-head">
+                    <h2>查找会员</h2>
+                    <span class="muted">输入手机号或会员编号，按回车即可查找</span>
+                </div>
+                <form class="search-form" method="get" th:action="@{/check-in}" autocomplete="off">
+                    <input type="text" id="checkinKeyword" name="keyword" th:value="${keyword}"
+                           placeholder="输入手机号或会员编号" autofocus>
+                    <button type="submit" class="btn btn-primary">查找会员</button>
+                    <a th:if="${member != null}" class="btn btn-secondary" th:href="@{/check-in}">清空</a>
+                </form>
+                <div class="notice">
+                    每位会员每天最多成功打卡一次（演示规则）。当天重复打卡不会扣减次数，也不会重复统计到店人数；次卡扣减次数和保存打卡记录在同一个数据库事务中完成。
+                </div>
+            </section>
+
+            <th:block th:if="${member != null}">
+                <section class="card">
+                    <div class="detail-head">
+                        <div>
+                            <h2 th:text="${member.name}">会员姓名</h2>
+                            <div class="muted">
+                                <span th:text="'会员编号：' + ${member.memberNumber}"></span>
+                                <span th:text="' · 手机号：' + ${member.phone}"></span>
+                            </div>
+                        </div>
+                        <div class="detail-actions">
+                            <span class="badge"
+                                  th:classappend="${memberActive ? ' badge-active' : ' badge-inactive'}"
+                                  th:text="${memberActive} ? '正常' : '已停用'"></span>
+                            <a class="btn btn-secondary btn-sm" th:href="@{/members/{id}(id=${member.id})}">会员详情</a>
+                            <a class="btn btn-secondary btn-sm" th:href="@{/purchase(memberId=${member.id})}">办卡/续费</a>
+                        </div>
+                    </div>
+
+                    <div th:if="${checkedToday}" class="alert alert-warning checkin-inline-alert">
+                        该会员今天已经成功打卡。每位会员每天最多打卡一次，请勿重复打卡。
+                    </div>
+                    <div th:if="${!memberActive}" class="alert alert-error checkin-inline-alert">
+                        该会员已停用，不能打卡。请先到会员详情里恢复会员。
+                    </div>
+                    <div th:if="${memberActive and #lists.isEmpty(cards)}" class="alert alert-warning checkin-inline-alert">
+                        该会员还没有办理会员卡，请先点击“办卡/续费”办理会员卡后再来打卡。
+                    </div>
+                    <div th:if="${memberActive and !#lists.isEmpty(cards) and !checkedToday and defaultCardId == null}"
+                         class="alert alert-error checkin-inline-alert">
+                        当前没有可用于打卡的会员卡，请查看下方卡片状态或先续费。
+                    </div>
+                </section>
+
+                <section th:if="${!#lists.isEmpty(cards)}" class="card table-card">
+                    <div class="card-head">
+                        <h2>会员卡</h2>
+                        <span class="muted" th:text="'共 ' + ${#lists.size(cards)} + ' 张，请确认本次使用的卡'"></span>
+                    </div>
+
+                    <form method="post" th:action="@{/check-in}" id="checkInForm">
+                        <input type="hidden" name="memberId" th:value="${member.id}">
+                        <input type="hidden" name="keyword" th:value="${keyword}">
+                        <input type="hidden" name="formToken" th:value="${formToken}">
+
+                        <div class="table-wrap">
+                            <table class="data-table checkin-table">
+                                <thead>
+                                <tr>
+                                    <th>选择</th>
+                                    <th>卡号</th>
+                                    <th>卡种</th>
+                                    <th>类型</th>
+                                    <th>有效期</th>
+                                    <th>剩余次数</th>
+                                    <th>状态</th>
+                                    <th>说明</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="card : ${cards}"
+                                    th:classappend="${!#strings.isEmpty(cardHints[card.id]) ? ' row-disabled' : ''}">
+                                    <td>
+                                        <input class="checkin-radio" type="radio" name="cardId"
+                                               th:value="${card.id}"
+                                               th:checked="${defaultCardId != null and card.id == defaultCardId}"
+                                               th:disabled="${!#strings.isEmpty(cardHints[card.id]) or !memberActive or checkedToday}"
+                                               required>
+                                    </td>
+                                    <td th:text="${card.cardNumber}"></td>
+                                    <td th:text="${card.cardTypeName}"></td>
+                                    <td th:text="${card.cardKind}"></td>
+                                    <td>
+                                        <span th:text="${#temporals.format(card.startDate, 'yyyy-MM-dd')}"></span>
+                                        至
+                                        <span th:text="${#temporals.format(card.endDate, 'yyyy-MM-dd')}"></span>
+                                    </td>
+                                    <td th:text="${card.cardKind == '次卡' ? card.remainingUses + ' / ' + card.totalUses + ' 次' : '不限次'}"></td>
+                                    <td>
+                                        <span class="badge"
+                                              th:classappend="${card.displayStatus == '正常' ? ' badge-active' : (card.displayStatus == '未生效' ? ' badge-warning' : (card.displayStatus == '已停用' ? ' badge-inactive' : ' badge-used'))}"
+                                              th:text="${card.displayStatus}"></span>
+                                    </td>
+                                    <td>
+                                        <span th:if="${#strings.isEmpty(cardHints[card.id])}" class="badge badge-active">可打卡</span>
+                                        <span th:unless="${#strings.isEmpty(cardHints[card.id])}" class="badge badge-inactive"
+                                              th:text="${cardHints[card.id]}">不可打卡</span>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary" id="checkInButton" th:disabled="${!canCheckIn}">确认打卡</button>
+                            <a class="btn btn-secondary" th:href="@{/check-in}">重新查找</a>
+                            <span class="muted" th:if="${canCheckIn}">多张卡时请先选择本次使用的卡，再点击确认打卡。</span>
+                        </div>
+                    </form>
+                </section>
+            </th:block>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/checkin-form.js}" src="/js/checkin-form.js"></script>
+</body>
+</html>

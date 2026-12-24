@@ -78,6 +78,13 @@ public class MemberRepository {
         return list.stream().findFirst();
     }
 
+    public Optional<Member> findByPhoneOrMemberNumber(String keyword) {
+        List<Member> list = jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM members WHERE phone = ? OR UPPER(member_number) = UPPER(?)",
+                this::mapRow, keyword, keyword);
+        return list.stream().findFirst();
+    }
+
     public long insert(Member member) {
         String sql = "INSERT INTO members (member_number, name, phone, gender, note, active) "
                 + "VALUES (?, ?, ?, ?, ?, ?)";

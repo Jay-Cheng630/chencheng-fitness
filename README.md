@@ -20,7 +20,7 @@
 
 ## 当前进度
 
-第 4 阶段已完成：
+第 5 阶段已完成：
 
 - H2 文件数据库，数据保存在项目下的 `data/fitness.mv.db`
 - 6 张业务表：admins、members、card_types、member_cards、transactions、check_ins
@@ -32,11 +32,10 @@
 - 记录查询页面：按会员、卡号、交易号、卡种搜索，按办卡/续费筛选，分页显示，按实际登记金额统计办卡、续费和累计实收
 - 期限卡日期规则、未到期顺延、过期从当天算、次卡续费在原卡上增加次数
 - 停用会员和停用卡种不能办理；金额、持卡和交易在同一个数据库事务中完成
-- 页面 Session 一次性令牌 + 数据库 request_token 唯一约束防重复提交
-- 28 个自动测试通过
-- 到店打卡接口按传入的 cardId 明确使用哪张卡，支持会员多张卡
-
-还没有页面或还没完成的部分：管理员登录、到店打卡独立页面、打卡记录查询和 CSV 导出、首页真实统计和到期提醒。管理员登录后续实现。
+- 到店打卡页面：按手机号或完整会员编号查找，显示会员信息和会员卡，多张卡时明确选择一张卡确认打卡，成功后显示姓名、时间、本次卡和剩余次数
+- 打卡规则：会员停用、无卡、卡停用、未生效、已过期、次卡剩余 0 次都不能打卡；每位会员每天最多成功打卡一次（演示规则），重复打卡不扣次数、不重复写记录；次卡在打卡时扣 1 次，剩余次数为 0 时状态改为“已用完”
+- 打卡防重和一致性：条件更新扣次与写打卡记录在同一事务里；数据库唯一索引 `uq_check_ins_member_date(member_id, check_in_date)` 兜底当天重复和并发；页面 Session 一次性令牌拦截快速重复点击
+- 34 个自动测试通过
 
 ## 运行
 
@@ -49,7 +48,9 @@
 .\mvnw.cmd spring-boot:run
 ```
 
-启动后访问 http://localhost:8080 。常用页面：会员管理 `/members`、卡种管理 `/card-types`、办卡与续费 `/purchase`、记录查询 `/records/transactions`。
+启动后访问 http://localhost:8080 。常用页面：会员管理 `/members`、卡种管理 `/card-types`、办卡与续费 `/purchase`、到店打卡 `/check-in`、记录查询 `/records/transactions`。
+
+还没有完成的部分：管理员登录、打卡记录独立查询页和 CSV 导出、首页真实统计和到期提醒。
 
 也可以用 IntelliJ IDEA 打开项目根目录的 `pom.xml`，等待右侧 Maven 依赖加载完成，运行 `ChenchengFitnessApplication` 的 `main` 方法。
 
@@ -68,9 +69,10 @@
 | `/card-types/{id}/edit` | 修改卡种表单（GET 显示表单，POST 提交） |
 | `POST /card-types/{id}/toggle` | 停用或启用卡种 |
 | `/purchase` | 选择会员，办理会员卡或续费（GET 显示，POST 提交） |
+| `/check-in` | 到店打卡：输入手机号或会员编号查找，选卡并确认打卡（GET 显示，POST 提交） |
 | `/records/transactions` | 办卡与续费记录查询、分页和实收金额统计 |
 
-页面只显示普通中文提示，例如“会员资料已保存”“该手机号已经登记”“表单已经提交过，请勿重复提交”“办卡成功，会员卡已生成”“续费成功，会员卡已更新”。系统不提供物理删除会员按钮或接口，已有历史记录的会员通过停用/恢复处理；卡种也只停用不删除。
+页面只显示普通中文提示，例如“会员资料已保存”“该手机号已经登记”“表单已经提交过，请勿重复提交”“办卡成功，会员卡已生成”“续费成功，会员卡已更新”“打卡成功”“请勿重复提交打卡”“该会员今天已经打过卡，请勿重复打卡”“会员卡已过期”“次卡剩余次数为 0，请先续费”。系统不提供物理删除会员按钮或接口，已有历史记录的会员通过停用/恢复处理；卡种也只停用不删除。
 
 ## 后端接口
 
@@ -95,6 +97,7 @@
 - 建表脚本：`src/main/resources/schema.sql`，使用 `CREATE TABLE IF NOT EXISTS`，启动不会清空已有数据。
 - 默认卡种：`src/main/resources/data.sql`，只有卡种表没有同名记录时才插入月卡（199 元/30 天）、季卡（499 元/90 天）、年卡（1599 元/365 天）、次卡（299 元/365 天/10 次）。
 - 会员卡和交易保存办理时的卡种名称、类型、价格等快照，修改卡种价格不影响历史记录；次卡续费在原卡上累加次数并追加交易，`transactions.card_id` 不设唯一约束。
+- 打卡记录 `check_ins` 除了 `request_token` 唯一外，还有 `day_key`（会员ID:日期）唯一约束和 `uq_check_ins_member_date(member_id, check_in_date)` 唯一索引，保证同一会员同一天只有一条成功打卡记录。
 - 金额在数据库中按整数分保存，Java 中用 `BigDecimal` 把页面输入的元转换成分。
 - 开发阶段 H2 控制台：http://localhost:8080/h2-console ，JDBC URL 填 `jdbc:h2:file:./data/fitness`，用户名 `sa`，密码留空。
 
@@ -120,11 +123,13 @@ src/main/resources/
   templates/card-types/list.html     卡种列表、启停
   templates/card-types/form.html     新增/修改卡种表单
   templates/purchase/index.html      选择会员、办卡与续费
+  templates/check-in/index.html      到店打卡、选卡和结果提示
   templates/transactions/list.html   办卡续费记录和实收统计
   static/css/app.css                 公共样式
   static/js/member-form.js           会员表单即时提示
   static/js/card-type-form.js        卡种类别切换显示总次数
   static/js/purchase-form.js         卡种联动金额和提交防连点
+  static/js/checkin-form.js          打卡输入框自动聚焦、选卡校验和提交防连点
 src/test/java/com/chencheng/fitness/ 自动测试
 ```
 

@@ -54,4 +54,14 @@ class DatabaseSchemaTest {
         assertThat(countCard.getPriceCents()).isEqualTo(29900);
         assertThat(countCard.getTotalUses()).isEqualTo(10);
     }
+
+    @Test
+    void checkInHasUniqueMemberDateIndex() {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM INFORMATION_SCHEMA.INDEXES "
+                        + "WHERE TABLE_NAME = 'CHECK_INS' AND INDEX_NAME = 'UQ_CHECK_INS_MEMBER_DATE'",
+                Integer.class);
+
+        assertThat(count).isEqualTo(1);
+    }
 }

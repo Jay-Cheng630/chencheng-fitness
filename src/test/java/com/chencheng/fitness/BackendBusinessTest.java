@@ -14,6 +14,7 @@ import com.chencheng.fitness.support.BusinessTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -40,6 +41,9 @@ class BackendBusinessTest {
 
     @Autowired
     private TransactionService transactionService;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void memberCreateSearchAndDuplicatePhoneCheck() {
@@ -238,7 +242,7 @@ class BackendBusinessTest {
 
         CheckIn checkIn = checkInService.checkIn(card.getId(), "check-count-1");
         assertThat(checkIn.getRemainingUsesAfter()).isZero();
-        assertThat(checkIn.getDayKey()).isNull();
+        assertThat(checkIn.getDayKey()).isEqualTo(member.getId() + ":" + BusinessTime.today());
         assertThat(checkIn.getMemberId()).isEqualTo(member.getId());
 
         MemberCard afterCheckIn = memberCardService.getCard(card.getId());
@@ -249,9 +253,12 @@ class BackendBusinessTest {
         assertThat(repeated.getId()).isEqualTo(checkIn.getId());
         assertThat(checkInService.listByMember(member.getId())).hasSize(1);
 
+        // 同一天换一个请求令牌再打卡：不扣次、不新增记录
         assertThatThrownBy(() -> checkInService.checkIn(card.getId(), "check-count-2"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("已用完");
+                .hasMessageContaining("剩余次数为 0");
+        assertThat(checkInService.listByMember(member.getId())).hasSize(1);
+        assertThat(memberCardService.getCard(card.getId()).getRemainingUses()).isZero();
 
         MemberCard renewed = memberCardService.purchase(
                 member.getId(), cardType.getId(), null, null, "现金", "用完后续费", "count-renew-1", false);
@@ -281,11 +288,15 @@ class BackendBusinessTest {
         assertThat(memberCardService.getCard(countCard.getId()).getRemainingUses()).isEqualTo(9);
         assertThat(memberCardService.getCard(timeCard.getId()).getStatus()).isEqualTo("正常");
 
-        CheckIn timeCheck = checkInService.checkIn(timeCard.getId(), "multi-check-2");
-        assertThat(timeCheck.getCardId()).isEqualTo(timeCard.getId());
-        assertThat(timeCheck.getDayKey()).isEqualTo(timeCard.getId() + ":" + today);
+        // 演示规则：每位会员每天最多成功打卡一次，换另一张卡同一天也不能再打
+        assertThatThrownBy(() -> checkInService.checkIn(timeCard.getId(), "multi-check-2"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("今天已经打过卡");
         assertThat(memberCardService.getCard(countCard.getId()).getRemainingUses()).isEqualTo(9);
-        assertThat(checkInService.listByMember(member.getId())).hasSize(2);
+        assertThat(memberCardService.getCard(timeCard.getId()).getStatus()).isEqualTo("正常");
+        assertThat(checkInService.listByMember(member.getId())).hasSize(1);
+        assertThat(checkInService.listByCard(timeCard.getId())).isEmpty();
+        assertThat(countCheck.getDayKey()).isEqualTo(member.getId() + ":" + BusinessTime.today());
     }
 
     @Test
@@ -297,12 +308,55 @@ class BackendBusinessTest {
 
         CheckIn first = checkInService.checkIn(card.getId(), "day-check-1");
         String today = BusinessTime.today().toString();
-        assertThat(first.getDayKey()).isEqualTo(card.getId() + ":" + today);
+        assertThat(first.getDayKey()).isEqualTo(member.getId() + ":" + today);
         assertThat(first.getRemainingUsesAfter()).isNull();
 
         assertThatThrownBy(() -> checkInService.checkIn(card.getId(), "day-check-2"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("60秒内请勿重复打卡");
+                .hasMessageContaining("今天已经打过卡");
+        assertThat(checkInService.listByMember(member.getId())).hasSize(1);
+    }
+
+    @Test
+    void checkInRejectsNoCardExpiredZeroCountAndOtherMembersCard() {
+        // 没有办理会员卡
+        Member noCardMember = memberService.createMember("无卡会员", "13800138017", "男", "");
+        assertThatThrownBy(() -> checkInService.checkInForMember(noCardMember.getId(), null, "noc-token-1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("还没有办理会员卡");
+
+        // 会员卡已过期：不写打卡记录，卡片状态和剩余次数不变
+        CardType monthCard = cardTypeService.createCardType("过期打卡测试月卡", "期限卡", "199.00", 30, null);
+        Member expiredMember = memberService.createMember("打卡过期会员", "13800138018", "女", "");
+        MemberCard expiredCard = memberCardService.purchase(
+                expiredMember.getId(), monthCard.getId(), BusinessTime.today().minusDays(40),
+                null, "现金", "", "expired-card-token", false);
+        assertThatThrownBy(() -> checkInService.checkIn(expiredCard.getId(), "expired-check-1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("已过期");
+        assertThat(checkInService.listByMember(expiredMember.getId())).isEmpty();
+        assertThat(memberCardService.getCard(expiredCard.getId()).getStatus()).isEqualTo("正常");
+
+        // 次卡剩余次数为 0：直接拦截，不扣次、不写打卡记录
+        CardType countType = cardTypeService.createCardType("零次测试次卡", "次卡", "99.00", 30, 2);
+        Member zeroMember = memberService.createMember("零次打卡会员", "13800138019", "男", "");
+        MemberCard zeroCard = memberCardService.purchase(
+                zeroMember.getId(), countType.getId(), null, null, "现金", "", "zero-count-buy", false);
+        jdbcTemplate.update("UPDATE member_cards SET remaining_uses = 0 WHERE id = ?", zeroCard.getId());
+        assertThatThrownBy(() -> checkInService.checkIn(zeroCard.getId(), "zero-check-1"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("剩余次数为 0");
+        assertThat(checkInService.listByMember(zeroMember.getId())).isEmpty();
+        assertThat(memberCardService.getCard(zeroCard.getId()).getRemainingUses()).isZero();
+
+        // 页面打卡必须使用该会员自己的卡
+        Member otherMember = memberService.createMember("另一张卡会员", "13800138023", "女", "");
+        memberCardService.purchase(
+                otherMember.getId(), countType.getId(), null, null, "现金", "", "other-member-buy", false);
+        assertThatThrownBy(() -> checkInService.checkInForMember(
+                otherMember.getId(), expiredCard.getId(), "other-member-token"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("不属于该会员");
     }
 
     @Test
@@ -343,5 +397,9 @@ class BackendBusinessTest {
         assertThatThrownBy(() -> checkInService.checkIn(card.getId(), "inactive-check-1"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("会员已停用");
+        assertThatThrownBy(() -> checkInService.checkInForMember(member.getId(), card.getId(), "inactive-check-2"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("会员已停用");
+        assertThat(checkInService.listByMember(member.getId())).isEmpty();
     }
 }

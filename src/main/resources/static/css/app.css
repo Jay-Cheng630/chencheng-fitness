@@ -408,6 +408,17 @@ textarea {
     color: #991b1b;
 }
 
+.alert-warning {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .table-wrap {
     width: 100%;
     overflow-x: auto;
@@ -615,6 +626,50 @@ textarea {
     color: #ffffff;
 }
 
+.checkin-result-title {
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.checkin-result-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 16px;
+}
+
+.checkin-result-label {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    color: #047857;
+}
+
+.checkin-inline-alert {
+    margin-top: 12px;
+}
+
+.checkin-table th:first-child,
+.checkin-table td:first-child {
+    width: 54px;
+    text-align: center;
+}
+
+.checkin-radio {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: var(--primary);
+}
+
+.checkin-table tr.row-disabled td {
+    color: #9ca3af;
+}
+
+.checkin-table tr.row-disabled td:first-child {
+    color: inherit;
+}
+
 @media (max-width: 1100px) {
     .stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -625,6 +680,10 @@ textarea {
     }
 
     .detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .checkin-result-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }

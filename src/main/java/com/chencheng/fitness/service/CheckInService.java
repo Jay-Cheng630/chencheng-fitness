@@ -8,10 +8,10 @@ import com.chencheng.fitness.repository.MemberCardRepository;
 import com.chencheng.fitness.repository.MemberRepository;
 import com.chencheng.fitness.support.BusinessTime;
 import com.chencheng.fitness.support.CodeGenerator;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,17 +33,11 @@ public class CheckInService {
     }
 
     /**
-     * 到店打卡：期限卡按天去重，次卡按次数扣减，扣次和写记录在同一个事务里完成。
+     * 接口打卡：按传入的 cardId 明确使用哪张卡。
      */
     @Transactional
     public CheckIn checkIn(long cardId, String requestToken) {
-        String token = requestToken == null || requestToken.isBlank()
-                ? CodeGenerator.requestToken()
-                : requestToken.trim();
-        if (token.length() > 64) {
-            throw new IllegalArgumentException("请求令牌过长");
-        }
-
+        String token = normalizeToken(requestToken);
         CheckIn existing = checkInRepository.findByRequestToken(token).orElse(null);
         if (existing != null) {
             return existing;
@@ -53,65 +47,133 @@ public class CheckInService {
                 .orElseThrow(() -> new NoSuchElementException("会员卡不存在"));
         Member member = memberRepository.findById(card.getMemberId())
                 .orElseThrow(() -> new NoSuchElementException("会员不存在"));
+        return performCheckIn(member, card, token);
+    }
 
+    /**
+     * 页面打卡：先按会员校验是否办过卡，再明确使用选中的那张卡。
+     */
+    @Transactional
+    public CheckIn checkInForMember(long memberId, Long cardId, String requestToken) {
+        String token = normalizeToken(requestToken);
+        CheckIn existing = checkInRepository.findByRequestToken(token).orElse(null);
+        if (existing != null) {
+            return existing;
+        }
+
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new NoSuchElementException("会员不存在"));
         if (!Boolean.TRUE.equals(member.getActive())) {
             throw new IllegalArgumentException("会员已停用，不能打卡");
         }
-        if (!"正常".equals(card.getStatus())) {
-            throw new IllegalArgumentException("会员卡状态为" + card.getStatus() + "，不能打卡");
+
+        List<MemberCard> cards = memberCardRepository.findByMemberId(memberId);
+        if (cards.isEmpty()) {
+            throw new IllegalArgumentException("该会员还没有办理会员卡");
+        }
+        if (cardId == null) {
+            throw new IllegalArgumentException("请选择本次打卡使用的会员卡");
+        }
+        MemberCard card = memberCardRepository.findById(cardId)
+                .orElseThrow(() -> new IllegalArgumentException("所选会员卡不存在"));
+        if (!memberIdMatches(card.getMemberId(), memberId)) {
+            throw new IllegalArgumentException("所选会员卡不属于该会员");
+        }
+        return performCheckIn(member, card, token);
+    }
+
+    /**
+     * 打卡规则：
+     * 1. 会员必须正常，卡必须正常且在有效期内，次卡剩余次数必须大于 0；
+     * 2. 每位会员每天最多成功打卡一次，跨卡也不能重复打卡；
+     * 3. 次卡先按条件扣减次数，再保存打卡记录，两步在同一个事务里，任何一步失败都回滚；
+     * 4. 同一请求令牌重复提交直接返回第一次的打卡结果，不会重复扣次。
+     */
+    private CheckIn performCheckIn(Member member, MemberCard card, String token) {
+        if (!Boolean.TRUE.equals(member.getActive())) {
+            throw new IllegalArgumentException("会员已停用，不能打卡");
         }
 
         LocalDate today = BusinessTime.today();
         LocalDateTime now = BusinessTime.now();
 
+        if ("已停用".equals(card.getStatus())) {
+            throw new IllegalArgumentException("会员卡已停用，不能打卡");
+        }
         if (today.isBefore(card.getStartDate())) {
             throw new IllegalArgumentException("会员卡尚未生效，开始日期为" + card.getStartDate());
         }
         if (today.isAfter(card.getEndDate())) {
             throw new IllegalArgumentException("会员卡已过期，到期日为" + card.getEndDate());
         }
-
-        CheckIn latest = checkInRepository.findLatestByCardId(cardId).orElse(null);
-        if (latest != null && Duration.between(latest.getCheckInTime(), now).getSeconds() < 60) {
-            throw new IllegalArgumentException("60秒内请勿重复打卡");
+        if ("次卡".equals(card.getCardKind())
+                && (card.getRemainingUses() == null || card.getRemainingUses() <= 0)) {
+            throw new IllegalArgumentException("次卡剩余次数为 0，请先续费");
+        }
+        if (!"正常".equals(card.getStatus())) {
+            throw new IllegalArgumentException("会员卡状态为" + card.getStatus() + "，不能打卡");
         }
 
-        String dayKey = null;
-        Integer remainingUsesAfter = null;
+        // 每位会员每天最多成功打卡一次，不区分卡种和卡；数据库还有唯一索引兜底
+        CheckIn todayExisting = checkInRepository.findByMemberIdAndDate(member.getId(), today).orElse(null);
+        if (todayExisting != null) {
+            throw new IllegalArgumentException("该会员今天已经打过卡，请勿重复打卡");
+        }
 
-        if ("期限卡".equals(card.getCardKind())) {
-            dayKey = cardId + ":" + today;
-            if (checkInRepository.findByDayKey(dayKey).isPresent()) {
-                throw new IllegalArgumentException("该期限卡今天已打卡");
-            }
-        } else {
-            if (card.getRemainingUses() == null || card.getRemainingUses() <= 0) {
-                throw new IllegalArgumentException("次卡剩余次数不足，请先续费");
-            }
-            int rows = memberCardRepository.decrementRemainingUses(cardId);
+        Integer remainingUsesAfter = null;
+        if ("次卡".equals(card.getCardKind())) {
+            // 条件更新：只有剩余次数大于 0 且状态正常时才扣 1 次，防止并发扣成负数
+            int rows = memberCardRepository.decrementRemainingUses(card.getId());
             if (rows != 1) {
-                throw new IllegalArgumentException("次卡剩余次数不足，请先续费");
+                throw new IllegalArgumentException("次卡剩余次数为 0，请先续费");
             }
-            MemberCard updated = memberCardRepository.findById(cardId)
+            MemberCard updated = memberCardRepository.findById(card.getId())
                     .orElseThrow(() -> new IllegalStateException("读取扣减后的会员卡失败"));
             remainingUsesAfter = updated.getRemainingUses();
             if (remainingUsesAfter != null && remainingUsesAfter == 0) {
-                memberCardRepository.updateStatus(cardId, "已用完");
+                memberCardRepository.updateStatus(card.getId(), "已用完");
             }
         }
 
         CheckIn checkIn = new CheckIn();
-        checkIn.setCardId(cardId);
-        checkIn.setMemberId(card.getMemberId());
+        checkIn.setCardId(card.getId());
+        checkIn.setMemberId(member.getId());
         checkIn.setCheckInTime(now);
         checkIn.setCheckInDate(today);
-        checkIn.setDayKey(dayKey);
+        checkIn.setDayKey(member.getId() + ":" + today);
         checkIn.setRemainingUsesAfter(remainingUsesAfter);
         checkIn.setRequestToken(token);
 
-        long id = checkInRepository.insert(checkIn);
+        long id;
+        try {
+            id = checkInRepository.insert(checkIn);
+        } catch (DuplicateKeyException e) {
+            // 并发提交时由唯一索引拦截；抛出运行时异常让上面的扣次一起回滚
+            throw new IllegalArgumentException("该会员今天已经打过卡，请勿重复打卡");
+        }
         return checkInRepository.findById(id)
                 .orElseThrow(() -> new IllegalStateException("读取新打卡记录失败"));
+    }
+
+    /**
+     * 打卡页展示用：判断会员今天是否已经成功打卡。
+     */
+    public boolean hasCheckedInToday(long memberId) {
+        return checkInRepository.findByMemberIdAndDate(memberId, BusinessTime.today()).isPresent();
+    }
+
+    private String normalizeToken(String requestToken) {
+        String token = requestToken == null || requestToken.isBlank()
+                ? CodeGenerator.requestToken()
+                : requestToken.trim();
+        if (token.length() > 64) {
+            throw new IllegalArgumentException("请求令牌过长");
+        }
+        return token;
+    }
+
+    private boolean memberIdMatches(Long cardMemberId, long memberId) {
+        return cardMemberId != null && cardMemberId.longValue() == memberId;
     }
 
     public CheckIn getCheckIn(long id) {

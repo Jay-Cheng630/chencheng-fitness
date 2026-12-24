@@ -46,6 +46,14 @@ public class CheckInRepository {
         return list.stream().findFirst();
     }
 
+    public Optional<CheckIn> findByMemberIdAndDate(long memberId, LocalDate checkInDate) {
+        List<CheckIn> list = jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM check_ins WHERE member_id = ? AND check_in_date = ? "
+                        + "ORDER BY id DESC FETCH FIRST 1 ROWS ONLY",
+                this::mapRow, memberId, Date.valueOf(checkInDate));
+        return list.stream().findFirst();
+    }
+
     public List<CheckIn> findByCardId(long cardId) {
         return jdbcTemplate.query(
                 "SELECT " + COLUMNS + " FROM check_ins WHERE card_id = ? ORDER BY id DESC",

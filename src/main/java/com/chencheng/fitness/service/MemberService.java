@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 
 @Service
 public class MemberService {
@@ -102,6 +103,17 @@ public class MemberService {
     public Member getMember(long id) {
         return memberRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("会员不存在"));
+    }
+
+    /**
+     * 到店打卡页按完整手机号或完整会员编号查找会员。
+     */
+    public Optional<Member> findByPhoneOrMemberNumber(String keyword) {
+        String trimmedKeyword = keyword == null ? "" : keyword.trim();
+        if (trimmedKeyword.isEmpty()) {
+            return Optional.empty();
+        }
+        return memberRepository.findByPhoneOrMemberNumber(trimmedKeyword);
     }
 
     public List<Member> searchMembers(String keyword) {
