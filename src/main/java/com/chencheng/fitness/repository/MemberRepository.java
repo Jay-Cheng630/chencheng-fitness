@@ -36,6 +36,34 @@ public class MemberRepository {
                 like, like, like);
     }
 
+    public List<Member> searchPage(String keyword, int limit, int offset) {
+        if (keyword == null || keyword.isBlank()) {
+            return jdbcTemplate.query(
+                    "SELECT " + COLUMNS + " FROM members ORDER BY id DESC LIMIT ? OFFSET ?",
+                    this::mapRow, limit, offset);
+        }
+        String like = "%" + keyword.trim() + "%";
+        return jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM members "
+                        + "WHERE name LIKE ? OR phone LIKE ? OR member_number LIKE ? "
+                        + "ORDER BY id DESC LIMIT ? OFFSET ?",
+                this::mapRow, like, like, like, limit, offset);
+    }
+
+    public int count(String keyword) {
+        Integer count;
+        if (keyword == null || keyword.isBlank()) {
+            count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM members", Integer.class);
+        } else {
+            String like = "%" + keyword.trim() + "%";
+            count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM members "
+                            + "WHERE name LIKE ? OR phone LIKE ? OR member_number LIKE ?",
+                    Integer.class, like, like, like);
+        }
+        return count == null ? 0 : count;
+    }
+
     public Optional<Member> findById(long id) {
         List<Member> list = jdbcTemplate.query(
                 "SELECT " + COLUMNS + " FROM members WHERE id = ?",
@@ -69,6 +97,12 @@ public class MemberRepository {
             throw new IllegalStateException("未能获取新会员的主键");
         }
         return key.longValue();
+    }
+
+    public int update(Member member) {
+        return jdbcTemplate.update(
+                "UPDATE members SET name = ?, phone = ?, gender = ?, note = ? WHERE id = ?",
+                member.getName(), member.getPhone(), member.getGender(), member.getNote(), member.getId());
     }
 
     public int updateActive(long id, boolean active) {

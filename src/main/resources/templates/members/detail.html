@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${member.name} + ' - 会员详情 - 陈程健身'">会员详情 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('members')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title">会员详情</div>
+            <div class="topbar-note">第 3 阶段：会员管理</div>
+        </header>
+
+        <main class="content">
+            <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+            <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+            <section class="card">
+                <div class="detail-head">
+                    <div>
+                        <h2 th:text="${member.name}">会员姓名</h2>
+                        <div class="muted" th:text="'会员编号：' + ${member.memberNumber}"></div>
+                    </div>
+                    <div class="detail-actions">
+                        <a class="btn btn-secondary" th:href="@{/members}">返回列表</a>
+                        <a class="btn btn-secondary" th:href="@{/members/{id}/edit(id=${member.id})}">修改资料</a>
+                        <form class="inline-form" method="post"
+                              th:action="@{/members/{id}/toggle(id=${member.id})}">
+                            <input type="hidden" name="formToken" th:value="${toggleToken}">
+                            <button type="submit" class="btn"
+                                    th:classappend="${member.active ? ' btn-danger' : ' btn-primary'}"
+                                    th:text="${member.active} ? '停用会员' : '恢复会员'">停用会员</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="detail-grid">
+                    <div class="detail-item">
+                        <div class="detail-label">姓名</div>
+                        <div th:text="${member.name}"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">手机号</div>
+                        <div th:text="${member.phone}"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">性别</div>
+                        <div th:text="${#strings.isEmpty(member.gender) ? '未填写' : member.gender}"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">状态</div>
+                        <div>
+                            <span class="badge"
+                                  th:classappend="${member.active ? ' badge-active' : ' badge-inactive'}"
+                                  th:text="${member.active} ? '正常' : '已停用'"></span>
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">登记时间</div>
+                        <div th:text="${#temporals.format(member.registeredAt, 'yyyy-MM-dd HH:mm')}"></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">备注</div>
+                        <div th:text="${#strings.isEmpty(member.note) ? '无' : member.note}"></div>
+                    </div>
+                </div>
+
+                <div class="notice">
+                    会员资料修改会保留原有会员编号和登记时间。系统不提供物理删除会员功能，已有历史记录的会员需要停用时请点击“停用会员”，之后可以随时恢复。
+                </div>
+            </section>
+
+            <section class="card table-card">
+                <div class="card-head">
+                    <h2>个人持卡记录</h2>
+                    <span class="muted" th:text="'共 ' + ${#lists.size(cards)} + ' 张'"></span>
+                </div>
+
+                <div th:if="${#lists.isEmpty(cards)}" class="empty-state">
+                    <div class="empty-title">还没有持卡记录</div>
+                    <div class="empty-desc">办卡和续费功能接入页面后，可以在这里查看会员的卡。</div>
+                </div>
+
+                <div th:unless="${#lists.isEmpty(cards)}" class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>卡号</th>
+                            <th>卡种</th>
+                            <th>类型</th>
+                            <th>办卡日期</th>
+                            <th>到期日</th>
+                            <th>剩余次数</th>
+                            <th>价格</th>
+                            <th>状态</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="card : ${cards}">
+                            <td th:text="${card.cardNumber}"></td>
+                            <td th:text="${card.cardTypeName}"></td>
+                            <td th:text="${card.cardKind}"></td>
+                            <td th:text="${#temporals.format(card.startDate, 'yyyy-MM-dd')}"></td>
+                            <td th:text="${#temporals.format(card.endDate, 'yyyy-MM-dd')}"></td>
+                            <td th:text="${card.cardKind == '次卡' ? card.remainingUses + ' / ' + card.totalUses + ' 次' : '不限次'}"></td>
+                            <td th:text="${card.priceYuan} + ' 元'"></td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${card.status == '正常' ? ' badge-active' : (card.status == '已用完' ? ' badge-used' : ' badge-inactive')}"
+                                      th:text="${card.status}"></span>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="card table-card">
+                <div class="card-head">
+                    <h2>打卡记录</h2>
+                    <span class="muted" th:text="'共 ' + ${#lists.size(checkIns)} + ' 条'"></span>
+                </div>
+
+                <div th:if="${#lists.isEmpty(checkIns)}" class="empty-state">
+                    <div class="empty-title">还没有打卡记录</div>
+                    <div class="empty-desc">到店打卡功能接入页面后，这里会显示该会员的到店记录。</div>
+                </div>
+
+                <div th:unless="${#lists.isEmpty(checkIns)}" class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>打卡时间</th>
+                            <th>使用的卡</th>
+                            <th>打卡日期</th>
+                            <th>打卡后剩余次数</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="record : ${checkIns}">
+                            <td th:text="${#temporals.format(record.checkInTime, 'yyyy-MM-dd HH:mm:ss')}"></td>
+                            <td th:text="${cardMap[record.cardId] != null ? cardMap[record.cardId].cardNumber : '卡号未知'}"></td>
+                            <td th:text="${#temporals.format(record.checkInDate, 'yyyy-MM-dd')}"></td>
+                            <td th:text="${record.remainingUsesAfter == null ? '—' : record.remainingUsesAfter + ' 次'}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

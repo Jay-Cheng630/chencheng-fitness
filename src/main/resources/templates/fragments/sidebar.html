@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="sidebar" th:fragment="sidebar(active)">
+    <div class="brand">
+        <div class="brand-mark">陈</div>
+        <div>
+            <div class="brand-name">陈程健身</div>
+            <div class="brand-sub">会员办卡与打卡管理</div>
+        </div>
+    </div>
+
+    <nav class="nav">
+        <a class="nav-item" th:classappend="${active == 'home' ? ' active' : ''}" th:href="@{/}">首页</a>
+        <a class="nav-item" th:classappend="${active == 'members' ? ' active' : ''}" th:href="@{/members}">会员管理</a>
+        <span class="nav-item disabled">办卡与续费 <em>后续</em></span>
+        <span class="nav-item disabled">到店打卡 <em>后续</em></span>
+        <span class="nav-item disabled">记录查询 <em>后续</em></span>
+        <span class="nav-item disabled">卡种管理 <em>后续</em></span>
+    </nav>
+
+    <div class="sidebar-foot">
+        本地系统 · 数据保存在本机
+    </div>
+</aside>
+</body>
+</html>

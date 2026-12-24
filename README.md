@@ -20,17 +20,20 @@
 
 ## 当前进度
 
-第 2 阶段已完成：
+第 3 阶段已完成：
 
 - H2 文件数据库，数据保存在项目下的 `data/fitness.mv.db`
 - 6 张业务表：admins、members、card_types、member_cards、transactions、check_ins
 - 5 个数据对象：Member、CardType、MemberCard、TransactionRecord、CheckIn
 - 后端分层：controller、service、repository、model，没有额外创建接口
-- 基础接口：会员登记和查询、卡种新增和改价、办卡和续费、到店打卡、交易查询
-- 11 个自动测试
-- 首页更新为第 2 阶段说明
+- 会员管理页面：列表、按姓名/手机号/会员编号搜索、分页、新增、修改、详情、停用/恢复
+- 会员详情可以查看个人持卡记录和打卡记录
+- 会员表单的后端校验、中文提示和 Session 一次性令牌防重复提交
+- 卡种、办卡续费、到店打卡、交易查询仍保留 `/api/...` 后端接口
+- 16 个自动测试
+- 首页和公共侧边栏更新为第 3 阶段
 
-页面表单还没有接入，会员、卡种、办卡、打卡目前通过 `/api/...` 接口使用，首页统计仍为占位。管理员登录在后续阶段实现。
+还没有页面或还没完成的部分：管理员登录、卡种/办卡/打卡/记录查询页面、CSV 导出、首页真实统计和到期提醒。管理员登录后续实现。
 
 ## 运行
 
@@ -43,11 +46,24 @@
 .\mvnw.cmd spring-boot:run
 ```
 
-启动后访问 http://localhost:8080 。
+启动后访问 http://localhost:8080 ，会员管理页面在 http://localhost:8080/members 。
 
 也可以用 IntelliJ IDEA 打开项目根目录的 `pom.xml`，等待右侧 Maven 依赖加载完成，运行 `ChenchengFitnessApplication` 的 `main` 方法。
 
-## 主要接口
+## 页面
+
+| 地址 | 作用 |
+| --- | --- |
+| `/` | 首页骨架和阶段说明 |
+| `/members` | 会员列表、搜索、分页 |
+| `/members/new` | 新增会员表单（GET 显示表单，POST 提交） |
+| `/members/{id}` | 会员详情、持卡记录、打卡记录、停用/恢复 |
+| `/members/{id}/edit` | 修改会员资料表单（GET 显示表单，POST 提交） |
+| `POST /members/{id}/toggle` | 停用或恢复会员 |
+
+会员管理页面的提示只显示普通中文，例如“会员资料已保存”“该手机号已经登记”“没有找到匹配的会员”“表单已经提交过，请勿重复提交”。系统不提供物理删除会员按钮或接口，已有历史记录的会员通过停用/恢复处理。
+
+## 后端接口
 
 | 方法 | 地址 | 作用 |
 | --- | --- | --- |
@@ -77,17 +93,22 @@
 ```text
 src/main/java/com/chencheng/fitness/
   ChenchengFitnessApplication.java   启动类
-  controller/                        接收 HTTP 请求、返回 JSON 或页面
-  service/                           业务规则和事务
+  controller/                        接收 HTTP 请求，返回页面或 JSON
+  service/                           业务规则、校验和事务
   repository/                        JdbcTemplate 数据库操作
   model/                             数据对象
   support/                           金额、时间、编号工具
 src/main/resources/
-  application.properties             端口、数据库和 Thymeleaf 配置
+  application.properties             端口、会话、数据库和 Thymeleaf 配置
   schema.sql                         建表脚本
   data.sql                           默认卡种
   templates/index.html               首页
+  templates/fragments/sidebar.html   公共侧边栏
+  templates/members/list.html        会员列表、搜索和分页
+  templates/members/form.html        新增/修改会员表单
+  templates/members/detail.html      会员详情、持卡、打卡和启停
   static/css/app.css                 公共样式
+  static/js/member-form.js           会员表单即时提示
 src/test/java/com/chencheng/fitness/ 自动测试
 ```
 

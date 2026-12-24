@@ -1,5 +1,7 @@
 package com.chencheng.fitness.model;
 
+import com.chencheng.fitness.support.Money;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -70,6 +72,10 @@ public class MemberCard {
 
     public Integer getPriceCents() {
         return priceCents;
+    }
+
+    public String getPriceYuan() {
+        return priceCents == null ? "" : Money.formatCents(priceCents);
     }
 
     public void setPriceCents(Integer priceCents) {

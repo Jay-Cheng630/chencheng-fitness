@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>会员管理 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('members')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title">会员管理</div>
+            <div class="topbar-note">第 3 阶段：会员管理</div>
+        </header>
+
+        <main class="content">
+            <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+            <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+            <section class="card">
+                <div class="toolbar">
+                    <form class="search-form" method="get" th:action="@{/members}">
+                        <input type="text" name="keyword" th:value="${keyword}"
+                               placeholder="输入姓名、手机号或会员编号" maxlength="50">
+                        <button type="submit" class="btn btn-primary">搜索</button>
+                        <a class="btn btn-secondary" th:href="@{/members}">清空</a>
+                    </form>
+                    <a class="btn btn-primary" th:href="@{/members/new}">新增会员</a>
+                </div>
+            </section>
+
+            <section class="card table-card">
+                <div class="card-head">
+                    <h2>会员列表</h2>
+                    <span class="muted" th:text="'共 ' + ${totalItems} + ' 位会员'"></span>
+                </div>
+
+                <div th:if="${#lists.isEmpty(members)}" class="empty-state">
+                    <div class="empty-title"
+                         th:text="${#strings.isEmpty(keyword)} ? '还没有会员' : '没有找到匹配的会员'"></div>
+                    <div class="empty-desc"
+                         th:text="${#strings.isEmpty(keyword)} ? '点击右上角“新增会员”登记第一位会员。' : '可以换个姓名、手机号或会员编号再试一次。'"></div>
+                </div>
+
+                <div th:unless="${#lists.isEmpty(members)}" class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>会员编号</th>
+                            <th>姓名</th>
+                            <th>手机号</th>
+                            <th>性别</th>
+                            <th>登记时间</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="member : ${members}">
+                            <td th:text="${member.memberNumber}"></td>
+                            <td>
+                                <a class="table-link" th:href="@{/members/{id}(id=${member.id})}"
+                                   th:text="${member.name}"></a>
+                            </td>
+                            <td th:text="${member.phone}"></td>
+                            <td th:text="${#strings.isEmpty(member.gender) ? '—' : member.gender}"></td>
+                            <td th:text="${#temporals.format(member.registeredAt, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${member.active ? ' badge-active' : ' badge-inactive'}"
+                                      th:text="${member.active} ? '正常' : '已停用'"></span>
+                            </td>
+                            <td class="table-actions">
+                                <a class="btn btn-secondary btn-sm" th:href="@{/members/{id}(id=${member.id})}">查看</a>
+                                <a class="btn btn-secondary btn-sm" th:href="@{/members/{id}/edit(id=${member.id})}">修改</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination" th:if="${totalPages > 1}">
+                    <a class="btn btn-secondary btn-sm"
+                       th:classappend="${!hasPrevious ? ' disabled' : ''}"
+                       th:href="@{/members(keyword=${keyword}, page=${page - 1})}">上一页</a>
+                    <span class="page-info" th:text="'第 ' + ${page} + ' / ' + ${totalPages} + ' 页'"></span>
+                    <a class="btn btn-secondary btn-sm"
+                       th:classappend="${!hasNext ? ' disabled' : ''}"
+                       th:href="@{/members(keyword=${keyword}, page=${page + 1})}">下一页</a>
+                </div>
+                <div class="muted" th:if="${totalItems > 0}"
+                     th:text="'第 ' + ${page} + ' / ' + ${totalPages} + ' 页，每页 ' + ${pageSize} + ' 条'"></div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

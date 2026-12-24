@@ -54,7 +54,7 @@ class BackendBusinessTest {
 
         assertThatThrownBy(() -> memberService.createMember("李四", "13800138000", "女", ""))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("手机号已登记");
+                .hasMessageContaining("已经登记");
 
         assertThatThrownBy(() -> memberService.createMember("李四", "12345", "女", ""))
                 .isInstanceOf(IllegalArgumentException.class)

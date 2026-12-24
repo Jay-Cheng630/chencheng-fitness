@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${mode == 'create'} ? '新增会员 - 陈程健身' : '修改会员资料 - 陈程健身'">会员资料 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('members')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title" th:text="${mode == 'create'} ? '新增会员' : '修改会员资料'">会员资料</div>
+            <div class="topbar-note">第 3 阶段：会员管理</div>
+        </header>
+
+        <main class="content">
+            <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+            <section class="card form-card">
+                <div class="card-head">
+                    <h2 th:text="${mode == 'create'} ? '填写会员资料' : '修改会员资料'">会员资料</h2>
+                    <span class="muted" th:if="${mode == 'edit'}"
+                          th:text="'会员编号：' + ${member.memberNumber}"></span>
+                </div>
+
+                <form th:action="${formAction}" method="post" id="memberForm" novalidate>
+                    <input type="hidden" name="formToken" th:value="${formToken}">
+
+                    <div class="form-group">
+                        <label for="name">姓名 <span class="required">*</span></label>
+                        <input type="text" id="name" name="name" th:value="${member.name}"
+                               maxlength="50" placeholder="请输入会员姓名">
+                        <div class="field-hint" id="nameHint"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="phone">手机号 <span class="required">*</span></label>
+                        <input type="text" id="phone" name="phone" th:value="${member.phone}"
+                               maxlength="11" inputmode="numeric" placeholder="请输入11位手机号">
+                        <div class="field-hint" id="phoneHint"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="gender">性别</label>
+                        <select id="gender" name="gender">
+                            <option value="" th:selected="${#strings.isEmpty(member.gender)}">请选择</option>
+                            <option value="男" th:selected="${member.gender == '男'}">男</option>
+                            <option value="女" th:selected="${member.gender == '女'}">女</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="note">备注</label>
+                        <textarea id="note" name="note" rows="4" maxlength="500"
+                                  placeholder="选填，例如老会员介绍、沟通备注">[[${member.note}]]</textarea>
+                        <div class="field-hint">最多 500 个字</div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary"
+                                th:text="${mode == 'create'} ? '保存会员' : '保存修改'">保存</button>
+                        <a class="btn btn-secondary" th:if="${mode == 'create'}" th:href="@{/members}">取消</a>
+                        <a class="btn btn-secondary" th:if="${mode == 'edit'}"
+                           th:href="@{/members/{id}(id=${member.id})}">取消</a>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/member-form.js}" src="/js/member-form.js"></script>
+</body>
+</html>
