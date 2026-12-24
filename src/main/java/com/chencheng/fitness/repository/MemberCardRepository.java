@@ -51,12 +51,13 @@ public class MemberCardRepository {
         return count == null ? 0 : count;
     }
 
-    public int countOverlapping(long memberId, LocalDate startDate, LocalDate endDate) {
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM member_cards "
-                        + "WHERE member_id = ? AND start_date <= ? AND end_date >= ?",
-                Integer.class, memberId, Date.valueOf(endDate), Date.valueOf(startDate));
-        return count == null ? 0 : count;
+    public Optional<MemberCard> findLatestByMemberAndType(long memberId, long cardTypeId) {
+        List<MemberCard> list = jdbcTemplate.query(
+                "SELECT " + COLUMNS + " FROM member_cards "
+                        + "WHERE member_id = ? AND card_type_id = ? AND card_kind = '次卡' "
+                        + "ORDER BY id DESC FETCH FIRST 1 ROWS ONLY",
+                this::mapRow, memberId, cardTypeId);
+        return list.stream().findFirst();
     }
 
     public long insert(MemberCard card) {
@@ -93,6 +94,14 @@ public class MemberCardRepository {
             throw new IllegalStateException("未能获取新会员卡的主键");
         }
         return key.longValue();
+    }
+
+    public int renewCountCard(long cardId, int totalUses, int remainingUses,
+                              LocalDate startDate, LocalDate endDate, String status) {
+        return jdbcTemplate.update(
+                "UPDATE member_cards SET total_uses = ?, remaining_uses = ?, start_date = ?, end_date = ?, status = ? "
+                        + "WHERE id = ? AND card_kind = '次卡'",
+                totalUses, remainingUses, Date.valueOf(startDate), Date.valueOf(endDate), status, cardId);
     }
 
     public int decrementRemainingUses(long cardId) {

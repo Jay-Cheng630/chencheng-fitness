@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${mode == 'create'} ? '新增卡种 - 陈程健身' : '修改卡种 - 陈程健身'">卡种资料 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('cardTypes')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title" th:text="${mode == 'create'} ? '新增卡种' : '修改卡种'">卡种资料</div>
+            <div class="topbar-note">第 4 阶段：办卡与续费</div>
+        </header>
+
+        <main class="content">
+            <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+            <section class="card form-card">
+                <div class="card-head">
+                    <h2 th:text="${mode == 'create'} ? '填写卡种资料' : '修改卡种资料'">卡种资料</h2>
+                </div>
+
+                <form th:action="${formAction}" method="post" id="cardTypeForm" novalidate>
+                    <input type="hidden" name="formToken" th:value="${formToken}">
+
+                    <div class="form-group">
+                        <label for="name">卡种名称 <span class="required">*</span></label>
+                        <input type="text" id="name" name="name" th:value="${cardType.name}"
+                               maxlength="50" placeholder="例如：月卡、次卡">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="kind">类型 <span class="required">*</span></label>
+                        <select id="kind" name="kind">
+                            <option value="期限卡" th:selected="${cardType.kind == '期限卡'}">期限卡（按有效天数）</option>
+                            <option value="次卡" th:selected="${cardType.kind == '次卡'}">次卡（按次数扣减）</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="priceYuan">标准价（元） <span class="required">*</span></label>
+                        <input type="text" id="priceYuan" name="priceYuan" th:value="${priceYuan}"
+                               inputmode="decimal" placeholder="例如：199.00">
+                        <div class="field-hint">最多两位小数。办理时按这个标准价计算，实收金额不同需要前台确认。</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="validDays">有效天数 <span class="required">*</span></label>
+                        <input type="text" id="validDays" name="validDays"
+                               th:value="${validDaysValue != null ? validDaysValue : ''}"
+                               inputmode="numeric" placeholder="例如：30">
+                        <div class="field-hint">按天计算的卡，办理当天算第一天。例如 30 天卡 1 月 1 日办理，1 月 30 日仍有效，1 月 31 日到期。</div>
+                    </div>
+
+                    <div class="form-group" id="totalUsesGroup">
+                        <label for="totalUses">总次数 <span class="required">*</span></label>
+                        <input type="text" id="totalUses" name="totalUses"
+                               th:value="${totalUsesValue != null ? totalUsesValue : ''}"
+                               inputmode="numeric" placeholder="例如：10">
+                        <div class="field-hint">仅次卡需要填写，续费时会在原卡上增加这些次数。</div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary"
+                                th:text="${mode == 'create'} ? '保存卡种' : '保存修改'">保存</button>
+                        <a class="btn btn-secondary" th:href="@{/card-types}">取消</a>
+                    </div>
+                </form>
+            </section>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/card-type-form.js}" src="/js/card-type-form.js"></script>
+</body>
+</html>

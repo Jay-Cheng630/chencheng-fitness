@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>办卡与续费记录 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('records')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title">办卡与续费记录</div>
+            <div class="topbar-note">第 4 阶段：办卡与续费</div>
+        </header>
+
+        <main class="content">
+            <section class="stats">
+                <div class="stat-card">
+                    <div class="stat-label">累计实收</div>
+                    <div class="stat-value stat-money" th:text="${totalAmountYuan} + ' 元'">0.00 元</div>
+                    <div class="stat-note" th:text="'共 ' + ${totalCount} + ' 笔登记'"></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">办卡实收</div>
+                    <div class="stat-value stat-money" th:text="${issueAmountYuan} + ' 元'">0.00 元</div>
+                    <div class="stat-note" th:text="'办卡 ' + ${issueCount} + ' 笔'"></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">续费实收</div>
+                    <div class="stat-value stat-money" th:text="${renewAmountYuan} + ' 元'">0.00 元</div>
+                    <div class="stat-note" th:text="'续费 ' + ${renewCount} + ' 笔'"></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">统计口径</div>
+                    <div class="stat-value stat-small">本地登记</div>
+                    <div class="stat-note">按实际实收金额合计，不受卡种调价影响</div>
+                </div>
+            </section>
+
+            <section class="card table-card">
+                <div class="card-head">
+                    <div>
+                        <h2>办卡和续费记录</h2>
+                        <span class="muted" th:text="'共 ' + ${totalItems} + ' 条匹配记录'"></span>
+                    </div>
+                    <a class="btn btn-primary btn-sm" th:href="@{/purchase}">去办卡/续费</a>
+                </div>
+
+                <form class="search-form" method="get" th:action="@{/records/transactions}">
+                    <input type="text" name="keyword" th:value="${keyword}"
+                           placeholder="会员姓名、手机号、编号、卡号或交易号">
+                    <select name="type" class="compact-select">
+                        <option value="" th:selected="${#strings.isEmpty(type)}">全部类型</option>
+                        <option value="办卡" th:selected="${type == '办卡'}">办卡</option>
+                        <option value="续费" th:selected="${type == '续费'}">续费</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">查询</button>
+                    <a class="btn btn-secondary" th:href="@{/records/transactions}">重置</a>
+                </form>
+
+                <div th:if="${#lists.isEmpty(records)}" class="empty-state" style="margin-top: 14px;">
+                    <div class="empty-title" th:text="${#strings.isEmpty(keyword) and #strings.isEmpty(type)} ? '还没有办卡或续费记录' : '没有找到匹配的记录'">没有记录</div>
+                    <div class="empty-desc" th:text="${#strings.isEmpty(keyword) and #strings.isEmpty(type)} ? '完成一次办卡或续费后，记录会显示在这里。' : '可以换个关键词，或者把类型改为全部再查一次。'"></div>
+                </div>
+
+                <div th:unless="${#lists.isEmpty(records)}" class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>交易号</th>
+                            <th>办理时间</th>
+                            <th>会员</th>
+                            <th>卡号</th>
+                            <th>卡种</th>
+                            <th>类型</th>
+                            <th>标准价</th>
+                            <th>实收金额</th>
+                            <th>支付方式</th>
+                            <th>备注</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="record : ${records}">
+                            <td th:text="${record.transactionNumber}"></td>
+                            <td th:text="${#temporals.format(record.transactionTime, 'yyyy-MM-dd HH:mm')}"></td>
+                            <td>
+                                <a class="table-link" th:href="@{/members/{id}(id=${record.memberId})}"
+                                   th:text="${record.memberName}"></a>
+                                <div class="muted" th:text="${record.memberNumber}"></div>
+                            </td>
+                            <td th:text="${record.cardNumber}"></td>
+                            <td>
+                                <span th:text="${record.cardTypeName}"></span>
+                                <div class="muted" th:text="${record.cardKind}"></div>
+                            </td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${record.transactionType == '办卡' ? ' badge-active' : ' badge-renew'}"
+                                      th:text="${record.transactionType}"></span>
+                            </td>
+                            <td th:text="${record.standardPriceYuan} + ' 元'"></td>
+                            <td class="money-cell" th:text="${record.amountYuan} + ' 元'"></td>
+                            <td th:text="${record.paymentMethod}"></td>
+                            <td th:text="${#strings.isEmpty(record.note) ? '—' : record.note}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination" th:if="${totalPages > 1}">
+                    <a class="btn btn-secondary btn-sm"
+                       th:classappend="${!hasPrevious ? ' disabled' : ''}"
+                       th:href="@{/records/transactions(keyword=${keyword}, type=${type}, page=${page - 1})}">上一页</a>
+                    <span class="page-info" th:text="'第 ' + ${page} + ' / ' + ${totalPages} + ' 页'"></span>
+                    <a class="btn btn-secondary btn-sm"
+                       th:classappend="${!hasNext ? ' disabled' : ''}"
+                       th:href="@{/records/transactions(keyword=${keyword}, type=${type}, page=${page + 1})}">下一页</a>
+                </div>
+                <div class="muted" th:if="${totalItems > 0}"
+                     th:text="'第 ' + ${page} + ' / ' + ${totalPages} + ' 页，每页 ' + ${pageSize} + ' 条'"></div>
+
+                <div class="notice">
+                    每条记录保存办理时的卡种和价格，之后修改卡种价格不会改变这里的金额。统计金额按实际登记的实收金额汇总。
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

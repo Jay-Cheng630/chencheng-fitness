@@ -28,4 +28,25 @@ public class TransactionService {
     public List<TransactionRecord> listAll() {
         return transactionRepository.findAll();
     }
+
+    public List<TransactionRecord> search(String keyword, String transactionType, int page, int pageSize) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(pageSize, 1), 100);
+        return transactionRepository.searchPage(keyword, transactionType, safeSize, (safePage - 1) * safeSize);
+    }
+
+    public int count(String keyword, String transactionType) {
+        return transactionRepository.count(keyword, transactionType);
+    }
+
+    public long sumAmountCents(String transactionType) {
+        return transactionRepository.sumAmountCents(transactionType);
+    }
+
+    public int totalPages(int count, int pageSize) {
+        if (count <= 0) {
+            return 1;
+        }
+        return (count + pageSize - 1) / pageSize;
+    }
 }

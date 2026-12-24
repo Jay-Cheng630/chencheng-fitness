@@ -1,5 +1,7 @@
 package com.chencheng.fitness.model;
 
+import com.chencheng.fitness.support.Money;
+
 import java.time.LocalDateTime;
 
 public class TransactionRecord {
@@ -19,6 +21,11 @@ public class TransactionRecord {
     private String note;
     private LocalDateTime transactionTime;
     private String requestToken;
+    private Long memberId;
+    private String memberNumber;
+    private String memberName;
+    private String memberPhone;
+    private String cardNumber;
 
     public Long getId() {
         return id;
@@ -96,6 +103,14 @@ public class TransactionRecord {
         return amountCents;
     }
 
+    public String getStandardPriceYuan() {
+        return standardPriceCents == null ? "" : Money.formatCents(standardPriceCents);
+    }
+
+    public String getAmountYuan() {
+        return amountCents == null ? "" : Money.formatCents(amountCents);
+    }
+
     public void setAmountCents(Integer amountCents) {
         this.amountCents = amountCents;
     }
@@ -138,5 +153,45 @@ public class TransactionRecord {
 
     public void setRequestToken(String requestToken) {
         this.requestToken = requestToken;
+    }
+
+    public Long getMemberId() {
+        return memberId;
+    }
+
+    public void setMemberId(Long memberId) {
+        this.memberId = memberId;
+    }
+
+    public String getMemberNumber() {
+        return memberNumber;
+    }
+
+    public void setMemberNumber(String memberNumber) {
+        this.memberNumber = memberNumber;
+    }
+
+    public String getMemberName() {
+        return memberName;
+    }
+
+    public void setMemberName(String memberName) {
+        this.memberName = memberName;
+    }
+
+    public String getMemberPhone() {
+        return memberPhone;
+    }
+
+    public void setMemberPhone(String memberPhone) {
+        this.memberPhone = memberPhone;
+    }
+
+    public String getCardNumber() {
+        return cardNumber;
+    }
+
+    public void setCardNumber(String cardNumber) {
+        this.cardNumber = cardNumber;
     }
 }

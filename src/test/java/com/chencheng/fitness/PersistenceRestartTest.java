@@ -56,7 +56,7 @@ class PersistenceRestartTest {
 
             List<CardType> cardTypes = cardTypeService.listAll();
             assertThat(cardTypes).extracting(CardType::getName)
-                    .contains("月卡", "季卡", "年卡", "十次卡", "重启测试卡");
+                    .contains("月卡", "季卡", "年卡", "次卡", "重启测试卡");
             assertThat(cardTypes).hasSize(5);
 
             Long memberId = members.get(0).getId();

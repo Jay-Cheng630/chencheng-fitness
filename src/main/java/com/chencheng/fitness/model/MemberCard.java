@@ -1,5 +1,6 @@
 package com.chencheng.fitness.model;
 
+import com.chencheng.fitness.support.BusinessTime;
 import com.chencheng.fitness.support.Money;
 
 import java.time.LocalDate;
@@ -124,6 +125,23 @@ public class MemberCard {
 
     public String getStatus() {
         return status;
+    }
+
+    /**
+     * 页面展示用状态：数据库里的正常卡还要结合日期显示“未生效”或“已过期”。
+     */
+    public String getDisplayStatus() {
+        if (!"正常".equals(status)) {
+            return status == null ? "" : status;
+        }
+        LocalDate today = BusinessTime.today();
+        if (startDate != null && today.isBefore(startDate)) {
+            return "未生效";
+        }
+        if (endDate != null && today.isAfter(endDate)) {
+            return "已过期";
+        }
+        return "正常";
     }
 
     public void setStatus(String status) {

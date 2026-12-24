@@ -13,38 +13,38 @@
     <div class="main">
         <header class="topbar">
             <div class="page-title">首页</div>
-            <div class="topbar-note">第 3 阶段：会员管理</div>
+            <div class="topbar-note">第 4 阶段：办卡与续费</div>
         </header>
 
         <main class="content">
             <section class="welcome card">
                 <div>
                     <h1>欢迎使用陈程健身管理系统</h1>
-                    <p>当前版本完成了会员管理页面，可以新增、修改、搜索、分页查看、停用和恢复会员，并在会员详情里查看持卡和打卡记录。</p>
+                    <p>当前版本完成了卡种管理、会员办卡与续费、交易记录查询和实收金额统计。期限卡按天计算有效期，次卡续费在原卡上增加剩余次数。</p>
                 </div>
-                <div class="stage-badge">会员管理已上线</div>
+                <div class="stage-badge">办卡与续费已上线</div>
             </section>
 
             <section class="stats">
                 <div class="stat-card">
                     <div class="stat-label">今日到店</div>
                     <div class="stat-value">—</div>
-                    <div class="stat-note">人次，页面接入后显示统计</div>
+                    <div class="stat-note">人次，打卡页面接入后显示</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-label">有效会员</div>
                     <div class="stat-value">—</div>
-                    <div class="stat-note">人，至少有一张可用卡的会员</div>
+                    <div class="stat-note">人，首页统计后续接入</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-label">7 天内到期</div>
                     <div class="stat-value">—</div>
-                    <div class="stat-note">张，方便前台提前提醒续费</div>
+                    <div class="stat-note">张，到期提醒后续接入</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-label">本月实收</div>
+                    <div class="stat-label">累计实收</div>
                     <div class="stat-value">—</div>
-                    <div class="stat-note">元，按线下登记金额合计</div>
+                    <div class="stat-note">元，可在记录查询页查看实际合计</div>
                 </div>
             </section>
 
@@ -52,19 +52,19 @@
                 <div class="card">
                     <h2>本阶段已完成</h2>
                     <ul class="check-list">
-                        <li>会员管理页面：新增、修改、搜索、分页、停用、恢复</li>
-                        <li>会员详情：基本资料、个人持卡记录、打卡记录</li>
-                        <li>后端校验：姓名、手机号格式、手机号重复、重复提交</li>
-                        <li>本地 H2 文件数据库和基础后端接口</li>
+                        <li>卡种管理：新增、修改、停用、启用，内置月卡、季卡、年卡、次卡</li>
+                        <li>办卡与续费：选择会员、自动计算有效期、次卡续费增加次数、防止重复提交</li>
+                        <li>记录查询：按会员、卡号或交易号搜索，按办卡和续费筛选</li>
+                        <li>实收金额统计：按实际登记金额汇总办卡、续费和合计</li>
                     </ul>
                 </div>
                 <div class="card">
                     <h2>下一步计划</h2>
                     <ul class="plan-list">
                         <li>管理员首次创建和登录</li>
-                        <li>卡种管理页面</li>
-                        <li>办卡、续费与到店打卡页面</li>
-                        <li>记录查询、CSV 导出和首页真实统计</li>
+                        <li>到店打卡页面：多张卡时由前台选择本次使用的卡</li>
+                        <li>会员卡到期提醒和首页真实统计</li>
+                        <li>记录导出和界面细节整理</li>
                     </ul>
                 </div>
             </section>
@@ -76,7 +76,7 @@
                 </div>
                 <div class="empty-state">
                     <div class="empty-title">暂无打卡记录</div>
-                    <div class="empty-desc">到店打卡页面接入后，这里会显示今天的到店会员、卡号和打卡时间。</div>
+                    <div class="empty-desc">到店打卡页面完成后，这里会显示今天的到店会员、卡号和打卡时间。</div>
                 </div>
             </section>
         </main>

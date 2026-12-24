@@ -13,10 +13,10 @@
     <nav class="nav">
         <a class="nav-item" th:classappend="${active == 'home' ? ' active' : ''}" th:href="@{/}">首页</a>
         <a class="nav-item" th:classappend="${active == 'members' ? ' active' : ''}" th:href="@{/members}">会员管理</a>
-        <span class="nav-item disabled">办卡与续费 <em>后续</em></span>
+        <a class="nav-item" th:classappend="${active == 'purchase' ? ' active' : ''}" th:href="@{/purchase}">办卡与续费</a>
         <span class="nav-item disabled">到店打卡 <em>后续</em></span>
-        <span class="nav-item disabled">记录查询 <em>后续</em></span>
-        <span class="nav-item disabled">卡种管理 <em>后续</em></span>
+        <a class="nav-item" th:classappend="${active == 'records' ? ' active' : ''}" th:href="@{/records/transactions}">记录查询</a>
+        <a class="nav-item" th:classappend="${active == 'cardTypes' ? ' active' : ''}" th:href="@{/card-types}">卡种管理</a>
     </nav>
 
     <div class="sidebar-foot">

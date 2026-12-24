@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>卡种管理 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('cardTypes')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title">卡种管理</div>
+            <div class="topbar-note">第 4 阶段：办卡与续费</div>
+        </header>
+
+        <main class="content">
+            <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+            <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+            <section class="card table-card">
+                <div class="card-head">
+                    <div>
+                        <h2>卡种列表</h2>
+                        <span class="muted" th:text="'共 ' + ${#lists.size(cardTypes)} + ' 个卡种'"></span>
+                    </div>
+                    <a class="btn btn-primary" th:href="@{/card-types/new}">新增卡种</a>
+                </div>
+
+                <div th:if="${#lists.isEmpty(cardTypes)}" class="empty-state">
+                    <div class="empty-title">还没有卡种</div>
+                    <div class="empty-desc">点击右上角“新增卡种”添加第一个卡种。</div>
+                </div>
+
+                <div th:unless="${#lists.isEmpty(cardTypes)}" class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>名称</th>
+                            <th>类型</th>
+                            <th>标准价</th>
+                            <th>有效天数</th>
+                            <th>总次数</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="cardType : ${cardTypes}">
+                            <td th:text="${cardType.name}"></td>
+                            <td th:text="${cardType.kind}"></td>
+                            <td th:text="${cardType.priceYuan} + ' 元'"></td>
+                            <td th:text="${cardType.validDays} + ' 天'"></td>
+                            <td th:text="${cardType.kind == '次卡' ? cardType.totalUses + ' 次' : '—'}"></td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${cardType.active ? ' badge-active' : ' badge-inactive'}"
+                                      th:text="${cardType.active} ? '启用' : '已停用'"></span>
+                            </td>
+                            <td>
+                                <div class="table-actions">
+                                    <a class="btn btn-secondary btn-sm"
+                                       th:href="@{/card-types/{id}/edit(id=${cardType.id})}">修改</a>
+                                    <form class="inline-form" method="post"
+                                          th:action="@{/card-types/{id}/toggle(id=${cardType.id})}">
+                                        <input type="hidden" name="formToken" th:value="${toggleTokens[cardType.id]}">
+                                        <button type="submit" class="btn btn-sm"
+                                                th:classappend="${cardType.active ? ' btn-danger' : ' btn-primary'}"
+                                                th:text="${cardType.active} ? '停用' : '启用'">停用</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="notice">
+                    价格和规则是本地演示数据。修改卡种名称或价格只影响之后办理的业务，已有会员卡和交易记录会保留办理时的卡种和金额。次卡按次数使用，有效天数用于判断是否过期。
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

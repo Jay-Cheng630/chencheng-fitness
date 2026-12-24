@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>办卡与续费 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('purchase')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title">办卡与续费</div>
+            <div class="topbar-note">第 4 阶段：办卡与续费</div>
+        </header>
+
+        <main class="content">
+            <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+            <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+            <section th:if="${selectedMember == null}" class="card">
+                <div class="card-head">
+                    <h2>选择会员</h2>
+                    <a class="btn btn-secondary btn-sm" th:href="@{/members/new}">新增会员</a>
+                </div>
+                <form class="search-form" method="get" th:action="@{/purchase}">
+                    <input type="text" name="keyword" th:value="${keyword}"
+                           placeholder="输入姓名、手机号或会员编号">
+                    <button type="submit" class="btn btn-primary">搜索会员</button>
+                </form>
+
+                <div th:if="${#lists.isEmpty(candidates)}" class="empty-state" style="margin-top: 14px;">
+                    <div class="empty-title" th:text="${#strings.isEmpty(keyword)} ? '还没有会员' : '没有找到匹配的会员'">没有找到会员</div>
+                    <div class="empty-desc">可以换个姓名、手机号或会员编号搜索，或者先到会员管理新增会员。</div>
+                </div>
+
+                <div th:unless="${#lists.isEmpty(candidates)}" class="table-wrap" style="margin-top: 14px;">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>会员编号</th>
+                            <th>姓名</th>
+                            <th>手机号</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="member : ${candidates}">
+                            <td th:text="${member.memberNumber}"></td>
+                            <td th:text="${member.name}"></td>
+                            <td th:text="${member.phone}"></td>
+                            <td>
+                                <span class="badge"
+                                      th:classappend="${member.active ? ' badge-active' : ' badge-inactive'}"
+                                      th:text="${member.active} ? '正常' : '已停用'"></span>
+                            </td>
+                            <td>
+                                <a class="btn btn-primary btn-sm"
+                                   th:href="@{/purchase(memberId=${member.id})}">选择</a>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <th:block th:if="${selectedMember != null}">
+                <section class="card">
+                    <div class="detail-head">
+                        <div>
+                            <h2 th:text="${selectedMember.name}">会员姓名</h2>
+                            <div class="muted">
+                                <span th:text="'会员编号：' + ${selectedMember.memberNumber}"></span>
+                                <span th:text="' · 手机号：' + ${selectedMember.phone}"></span>
+                                <span th:if="${!selectedMember.active}" class="badge badge-inactive">已停用</span>
+                            </div>
+                        </div>
+                        <div class="detail-actions">
+                            <a class="btn btn-secondary btn-sm" th:href="@{/purchase}">切换会员</a>
+                            <a class="btn btn-secondary btn-sm"
+                               th:href="@{/members/{id}(id=${selectedMember.id})}">会员详情</a>
+                        </div>
+                    </div>
+
+                    <div th:if="${!selectedMember.active}" class="alert alert-error">
+                        该会员已停用，不能办理会员卡或续费。请先到会员详情里恢复会员。
+                    </div>
+
+                    <div th:if="${resultCard != null}" class="alert alert-success">
+                        <strong>本次办理结果：</strong>
+                        <span th:text="${resultCard.cardTypeName}"></span>，
+                        卡号 <span th:text="${resultCard.cardNumber}"></span>，
+                        有效期 <span th:text="${#temporals.format(resultCard.startDate, 'yyyy-MM-dd')}"></span>
+                        至 <span th:text="${#temporals.format(resultCard.endDate, 'yyyy-MM-dd')}"></span>，
+                        <span th:if="${resultCard.cardKind == '次卡'}"
+                              th:text="'剩余 ' + ${resultCard.remainingUses} + ' / ' + ${resultCard.totalUses} + ' 次'"></span>
+                        <span th:if="${resultCard.cardKind != '次卡'}" th:text="'状态 ' + ${resultCard.displayStatus}"></span>
+                    </div>
+                </section>
+
+                <section class="card table-card">
+                    <div class="card-head">
+                        <h2>当前会员卡</h2>
+                        <span class="muted" th:text="'共 ' + ${#lists.size(cards)} + ' 张'"></span>
+                    </div>
+
+                    <div th:if="${#lists.isEmpty(cards)}" class="empty-state">
+                        <div class="empty-title">该会员还没有会员卡</div>
+                        <div class="empty-desc">在下面选择卡种办理后，会生成第一张会员卡并记为“办卡”。</div>
+                    </div>
+
+                    <div th:unless="${#lists.isEmpty(cards)}" class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>卡号</th>
+                                <th>卡种</th>
+                                <th>类型</th>
+                                <th>开始日期</th>
+                                <th>到期日</th>
+                                <th>剩余次数</th>
+                                <th>办理时价格</th>
+                                <th>状态</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="card : ${cards}">
+                                <td th:text="${card.cardNumber}"></td>
+                                <td th:text="${card.cardTypeName}"></td>
+                                <td th:text="${card.cardKind}"></td>
+                                <td th:text="${#temporals.format(card.startDate, 'yyyy-MM-dd')}"></td>
+                                <td th:text="${#temporals.format(card.endDate, 'yyyy-MM-dd')}"></td>
+                                <td th:text="${card.cardKind == '次卡' ? card.remainingUses + ' / ' + card.totalUses + ' 次' : '不限次'}"></td>
+                                <td th:text="${card.priceYuan} + ' 元'"></td>
+                                <td>
+                                    <span class="badge"
+                                          th:classappend="${card.displayStatus == '正常' ? ' badge-active' : (card.displayStatus == '未生效' ? ' badge-warning' : (card.displayStatus == '已停用' ? ' badge-inactive' : ' badge-used'))}"
+                                          th:text="${card.displayStatus}"></span>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section th:if="${selectedMember.active and !#lists.isEmpty(cardTypes)}" class="card form-card">
+                    <div class="card-head">
+                        <h2>办理会员卡</h2>
+                        <span class="muted" th:text="${#lists.isEmpty(cards)} ? '本次记为办卡' : '本次记为续费'"></span>
+                    </div>
+
+                    <form method="post" th:action="@{/purchase}" id="purchaseForm" novalidate>
+                        <input type="hidden" name="memberId" th:value="${selectedMember.id}">
+                        <input type="hidden" name="formToken" th:value="${formToken}">
+
+                        <div class="form-group">
+                            <label for="cardTypeId">选择卡种 <span class="required">*</span></label>
+                            <select id="cardTypeId" name="cardTypeId">
+                                <option th:each="cardType : ${cardTypes}"
+                                        th:value="${cardType.id}"
+                                        th:selected="${selectedCardTypeId != null and cardType.id == selectedCardTypeId}"
+                                        th:attr="data-price=${cardType.priceYuan},data-kind=${cardType.kind},data-valid-days=${cardType.validDays},data-total-uses=${cardType.totalUses != null ? cardType.totalUses : ''}"
+                                        th:text="${cardType.name + ' · ' + cardType.priceYuan + ' 元'}">卡种</option>
+                            </select>
+                            <div class="field-hint" id="cardTypeInfo"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="amountYuan">实收金额（元） <span class="required">*</span></label>
+                            <input type="text" id="amountYuan" name="amountYuan" th:value="${amountYuan}"
+                                   inputmode="decimal" placeholder="按卡种标准价自动填入">
+                            <div class="field-hint" id="amountHint">默认等于卡种标准价；如果实际收款不同，可以修改金额，并在下方勾选确认。</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="paymentMethod">支付方式 <span class="required">*</span></label>
+                            <select id="paymentMethod" name="paymentMethod">
+                                <option value="现金" th:selected="${paymentMethod == '现金'}">现金</option>
+                                <option value="微信" th:selected="${paymentMethod == '微信'}">微信</option>
+                                <option value="支付宝" th:selected="${paymentMethod == '支付宝'}">支付宝</option>
+                                <option value="银行卡" th:selected="${paymentMethod == '银行卡'}">银行卡</option>
+                            </select>
+                            <div class="field-hint">仅作本地金额登记，不接入真实支付。</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="note">备注</label>
+                            <textarea id="note" name="note" rows="3" maxlength="500"
+                                      placeholder="选填，例如优惠说明、续费沟通备注">[[${note}]]</textarea>
+                        </div>
+
+                        <div class="form-group checkbox-row">
+                            <input type="checkbox" id="confirmed" name="confirmed" value="true" th:checked="${confirmed}">
+                            <label for="confirmed">实收金额与标准价不同，我已核对并确认</label>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary" id="submitButton">保存办理</button>
+                            <a class="btn btn-secondary"
+                               th:href="@{/members/{id}(id=${selectedMember.id})}">返回会员详情</a>
+                        </div>
+                    </form>
+
+                    <div class="notice">
+                        期限卡：办理当天算使用的第一天；未到期续费从原到期日的下一天接着算；已过期续费从当天重新算。
+                        次卡续费会在原卡上增加剩余次数。停用会员和停用卡种不能办理。重复提交会被拦截，不会重复生成记录。
+                    </div>
+                </section>
+
+                <section th:if="${selectedMember.active and #lists.isEmpty(cardTypes)}" class="card">
+                    <div class="empty-state">
+                        <div class="empty-title">暂无启用的卡种</div>
+                        <div class="empty-desc">请先到卡种管理新增或启用卡种，再回来办理。</div>
+                    </div>
+                </section>
+            </th:block>
+        </main>
+    </div>
+</div>
+<script th:src="@{/js/purchase-form.js}" src="/js/purchase-form.js"></script>
+</body>
+</html>

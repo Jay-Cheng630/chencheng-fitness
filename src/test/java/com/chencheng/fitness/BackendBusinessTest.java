@@ -62,81 +62,170 @@ class BackendBusinessTest {
     }
 
     @Test
-    void priceChangeDoesNotChangeHistoryAndRenewalIsSeparateCard() {
-        CardType cardType = cardTypeService.createCardType("测试月卡", "期限卡", "199.00", 30, null);
-        assertThat(cardType.getPriceCents()).isEqualTo(19900);
+    void durationCardDateRulesForFirstDayAndRenewal() {
+        CardType monthCard = cardTypeService.createCardType("规则测试月卡", "期限卡", "199.00", 30, null);
 
-        Member member = memberService.createMember("王五", "13800138001", "男", "");
-        LocalDate firstStart = LocalDate.of(2026, 12, 24);
+        Member januaryMember = memberService.createMember("一月测试", "13800138010", "男", "");
+        MemberCard januaryCard = memberCardService.purchase(
+                januaryMember.getId(), monthCard.getId(), LocalDate.of(2027, 1, 1),
+                null, "微信", "", "date-token-1", false);
+        assertThat(januaryCard.getStartDate()).isEqualTo(LocalDate.of(2027, 1, 1));
+        assertThat(januaryCard.getEndDate()).isEqualTo(LocalDate.of(2027, 1, 30));
+        // 1月30日仍在有效期内，1月31日才过期
+        assertThat(januaryCard.getEndDate().isBefore(LocalDate.of(2027, 1, 31))).isTrue();
+
+        LocalDate today = BusinessTime.today();
+        Member renewMember = memberService.createMember("续费测试", "13800138011", "男", "");
         MemberCard firstCard = memberCardService.purchase(
-                member.getId(), cardType.getId(), firstStart, null, "微信", "首次办卡", "test-token-1", false);
+                renewMember.getId(), monthCard.getId(), today, null, "现金", "", "date-token-2", false);
+        assertThat(firstCard.getStartDate()).isEqualTo(today);
+        assertThat(firstCard.getEndDate()).isEqualTo(today.plusDays(29));
 
-        assertThat(firstCard.getStartDate()).isEqualTo(firstStart);
-        assertThat(firstCard.getEndDate()).isEqualTo(firstStart.plusDays(29));
-        assertThat(firstCard.getCardTypeName()).isEqualTo("测试月卡");
-        assertThat(firstCard.getCardKind()).isEqualTo("期限卡");
-        assertThat(firstCard.getPriceCents()).isEqualTo(19900);
-        assertThat(firstCard.getStatus()).isEqualTo("正常");
+        // 未到期续费：从原到期日的下一天接着算
+        MemberCard renewedCard = memberCardService.purchase(
+                renewMember.getId(), monthCard.getId(), null, null, "现金", "", "date-token-3", false);
+        assertThat(renewedCard.getId()).isNotEqualTo(firstCard.getId());
+        assertThat(renewedCard.getStartDate()).isEqualTo(firstCard.getEndDate().plusDays(1));
+        assertThat(renewedCard.getEndDate()).isEqualTo(firstCard.getEndDate().plusDays(30));
+        List<TransactionRecord> renewRecords = transactionService.listByMember(renewMember.getId());
+        assertThat(renewRecords).hasSize(2);
+        assertThat(renewRecords).extracting(TransactionRecord::getTransactionType)
+                .containsExactlyInAnyOrder("办卡", "续费");
 
-        List<TransactionRecord> transactions = transactionService.listByMember(member.getId());
-        assertThat(transactions).hasSize(1);
-        TransactionRecord firstTransaction = transactions.get(0);
+        // 已过期续费：从续费当天重新计算
+        Member expiredMember = memberService.createMember("过期测试", "13800138012", "女", "");
+        MemberCard expiredCard = memberCardService.purchase(
+                expiredMember.getId(), monthCard.getId(), today.minusDays(40),
+                null, "银行卡", "", "date-token-4", false);
+        assertThat(expiredCard.getEndDate()).isEqualTo(today.minusDays(11));
+        MemberCard restartedCard = memberCardService.purchase(
+                expiredMember.getId(), monthCard.getId(), null, null, "现金", "", "date-token-5", false);
+        assertThat(restartedCard.getStartDate()).isEqualTo(today);
+        assertThat(restartedCard.getEndDate()).isEqualTo(today.plusDays(29));
+        assertThat(memberCardService.getCard(expiredCard.getId()).getEndDate()).isEqualTo(today.minusDays(11));
+    }
+
+    @Test
+    void priceChangeDoesNotChangeHistoryAndRenewalUsesNewPrice() {
+        CardType cardType = cardTypeService.createCardType("调价测试月卡", "期限卡", "199.00", 30, null);
+        Member member = memberService.createMember("王五", "13800138001", "男", "");
+        LocalDate today = BusinessTime.today();
+
+        MemberCard firstCard = memberCardService.purchase(
+                member.getId(), cardType.getId(), today, null, "微信", "首次办卡", "price-token-1", false);
+        List<TransactionRecord> before = transactionService.listByMember(member.getId());
+        assertThat(before).hasSize(1);
+        TransactionRecord firstTransaction = before.get(0);
         assertThat(firstTransaction.getTransactionType()).isEqualTo("办卡");
-        assertThat(firstTransaction.getCardTypeName()).isEqualTo("测试月卡");
-        assertThat(firstTransaction.getCardKind()).isEqualTo("期限卡");
-        assertThat(firstTransaction.getValidDays()).isEqualTo(30);
         assertThat(firstTransaction.getStandardPriceCents()).isEqualTo(19900);
         assertThat(firstTransaction.getAmountCents()).isEqualTo(19900);
 
-        cardTypeService.updateCardType(cardType.getId(), "测试月卡", "期限卡", "299.00", 30, null);
+        cardTypeService.updateCardType(cardType.getId(), "调价测试月卡", "期限卡", "299.00", 30, null);
 
         assertThat(memberCardService.getCard(firstCard.getId()).getPriceCents()).isEqualTo(19900);
         assertThat(transactionService.getTransaction(firstTransaction.getId()).getStandardPriceCents()).isEqualTo(19900);
-        assertThat(transactionService.getTransaction(firstTransaction.getId()).getCardTypeName()).isEqualTo("测试月卡");
+        assertThat(transactionService.getTransaction(firstTransaction.getId()).getAmountCents()).isEqualTo(19900);
 
-        MemberCard secondCard = memberCardService.purchase(
-                member.getId(), cardType.getId(), LocalDate.of(2027, 1, 23), null, "支付宝", "续费", "test-token-2", false);
-
-        assertThat(secondCard.getPriceCents()).isEqualTo(29900);
-        List<TransactionRecord> afterRenewal = transactionService.listByMember(member.getId());
-        assertThat(afterRenewal).hasSize(2);
-        TransactionRecord renewal = afterRenewal.get(0);
-        assertThat(renewal.getTransactionType()).isEqualTo("续费");
+        MemberCard renewalCard = memberCardService.purchase(
+                member.getId(), cardType.getId(), null, null, "支付宝", "续费", "price-token-2", false);
+        assertThat(renewalCard.getPriceCents()).isEqualTo(29900);
+        assertThat(renewalCard.getStartDate()).isEqualTo(firstCard.getEndDate().plusDays(1));
+        List<TransactionRecord> after = transactionService.listByMember(member.getId());
+        assertThat(after).hasSize(2);
+        TransactionRecord renewal = after.stream()
+                .filter(item -> item.getTransactionType().equals("续费"))
+                .findFirst().orElseThrow();
+        assertThat(renewal.getCardId()).isEqualTo(renewalCard.getId());
         assertThat(renewal.getStandardPriceCents()).isEqualTo(29900);
         assertThat(renewal.getAmountCents()).isEqualTo(29900);
     }
 
     @Test
-    void purchaseRequiresConfirmForPriceDiffOrOverlap() {
+    void priceDifferenceRequiresConfirmAndRenewalDoesNotRequireOverlapConfirm() {
         CardType cardType = cardTypeService.createCardType("确认测试卡", "期限卡", "100.00", 10, null);
         Member member = memberService.createMember("赵六", "13800138002", "女", "");
-        LocalDate start = LocalDate.of(2026, 12, 24);
 
         assertThatThrownBy(() -> memberCardService.purchase(
-                member.getId(), cardType.getId(), start, "90.00", "现金", "", "confirm-token-1", false))
+                member.getId(), cardType.getId(), null, "90.00", "现金", "", "confirm-token-1", false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("实收金额与标准价不同");
 
         MemberCard discounted = memberCardService.purchase(
-                member.getId(), cardType.getId(), start, "90.00", "现金", "优惠价", "confirm-token-1", true);
+                member.getId(), cardType.getId(), null, "90.00", "现金", "优惠价", "confirm-token-1", true);
         TransactionRecord record = transactionService.listByMember(member.getId()).get(0);
         assertThat(record.getStandardPriceCents()).isEqualTo(10000);
         assertThat(record.getAmountCents()).isEqualTo(9000);
         assertThat(record.getTransactionType()).isEqualTo("办卡");
 
         assertThatThrownBy(() -> memberCardService.purchase(
-                member.getId(), cardType.getId(), start, null, "现金", "", "confirm-token-2", false))
+                member.getId(), cardType.getId(), null, "80.00", "现金", "", "confirm-token-2", false))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("有效期与已有卡重叠");
+                .hasMessageContaining("实收金额与标准价不同");
 
-        MemberCard overlapping = memberCardService.purchase(
-                member.getId(), cardType.getId(), start, null, "现金", "重叠确认", "confirm-token-2", true);
-        assertThat(overlapping.getId()).isNotEqualTo(discounted.getId());
+        MemberCard renewal = memberCardService.purchase(
+                member.getId(), cardType.getId(), null, null, "现金", "", "confirm-token-2", true);
+        assertThat(renewal.getId()).isNotEqualTo(discounted.getId());
+        assertThat(renewal.getStartDate()).isEqualTo(discounted.getEndDate().plusDays(1));
         assertThat(transactionService.listByMember(member.getId()).get(0).getTransactionType()).isEqualTo("续费");
     }
 
     @Test
-    void countCardCheckInDecrementsAndMarksExhausted() {
+    void countCardRenewalAddsUsesOnSameCardAndDuplicateTokenIsBlocked() {
+        CardType countType = cardTypeService.createCardType("测试次卡", "次卡", "299.00", 365, 10);
+        Member member = memberService.createMember("次卡会员", "13800138013", "男", "");
+        LocalDate today = BusinessTime.today();
+
+        MemberCard firstCard = memberCardService.purchase(
+                member.getId(), countType.getId(), today, null, "微信", "", "count-token-1", false);
+        assertThat(firstCard.getCardKind()).isEqualTo("次卡");
+        assertThat(firstCard.getTotalUses()).isEqualTo(10);
+        assertThat(firstCard.getRemainingUses()).isEqualTo(10);
+        assertThat(firstCard.getEndDate()).isEqualTo(today.plusDays(364));
+
+        MemberCard renewed = memberCardService.purchase(
+                member.getId(), countType.getId(), null, null, "现金", "续费加次数", "count-token-2", false);
+        assertThat(renewed.getId()).isEqualTo(firstCard.getId());
+        assertThat(renewed.getTotalUses()).isEqualTo(20);
+        assertThat(renewed.getRemainingUses()).isEqualTo(20);
+        assertThat(renewed.getStartDate()).isEqualTo(today);
+        assertThat(renewed.getEndDate()).isEqualTo(firstCard.getEndDate().plusDays(365));
+
+        List<TransactionRecord> transactions = transactionService.listByMember(member.getId());
+        assertThat(transactions).hasSize(2);
+        assertThat(transactions).extracting(TransactionRecord::getTransactionType)
+                .containsExactlyInAnyOrder("办卡", "续费");
+        assertThat(transactions).allMatch(item -> item.getCardId().equals(firstCard.getId()));
+
+        MemberCard duplicate = memberCardService.purchase(
+                member.getId(), countType.getId(), null, null, "现金", "重复提交", "count-token-2", false);
+        assertThat(duplicate.getId()).isEqualTo(firstCard.getId());
+        assertThat(duplicate.getRemainingUses()).isEqualTo(20);
+        assertThat(transactionService.listByMember(member.getId())).hasSize(2);
+    }
+
+    @Test
+    void expiredCountCardRenewalRestartsValidityAndAddsUses() {
+        CardType shortCount = cardTypeService.createCardType("短期测试次卡", "次卡", "99.00", 30, 5);
+        Member member = memberService.createMember("过期次卡会员", "13800138014", "女", "");
+        LocalDate today = BusinessTime.today();
+
+        MemberCard expired = memberCardService.purchase(
+                member.getId(), shortCount.getId(), today.minusDays(40), null, "现金", "", "expired-count-1", false);
+        assertThat(expired.getEndDate()).isEqualTo(today.minusDays(11));
+        assertThat(expired.getRemainingUses()).isEqualTo(5);
+
+        MemberCard renewed = memberCardService.purchase(
+                member.getId(), shortCount.getId(), null, null, "现金", "过期续费", "expired-count-2", false);
+        assertThat(renewed.getId()).isEqualTo(expired.getId());
+        assertThat(renewed.getRemainingUses()).isEqualTo(10);
+        assertThat(renewed.getTotalUses()).isEqualTo(10);
+        assertThat(renewed.getStartDate()).isEqualTo(today);
+        assertThat(renewed.getEndDate()).isEqualTo(today.plusDays(29));
+        assertThat(renewed.getStatus()).isEqualTo("正常");
+    }
+
+    @Test
+    void countCardCheckInDecrementsAndMarksExhaustedThenRenewalRestores() {
         CardType cardType = cardTypeService.createCardType("测试体验次卡", "次卡", "9.90", 30, 1);
         assertThat(cardType.getPriceCents()).isEqualTo(990);
 
@@ -163,6 +252,40 @@ class BackendBusinessTest {
         assertThatThrownBy(() -> checkInService.checkIn(card.getId(), "check-count-2"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("已用完");
+
+        MemberCard renewed = memberCardService.purchase(
+                member.getId(), cardType.getId(), null, null, "现金", "用完后续费", "count-renew-1", false);
+        assertThat(renewed.getId()).isEqualTo(card.getId());
+        assertThat(renewed.getTotalUses()).isEqualTo(2);
+        assertThat(renewed.getRemainingUses()).isEqualTo(1);
+        assertThat(renewed.getStatus()).isEqualTo("正常");
+        assertThat(memberCardService.getCard(card.getId()).getRemainingUses()).isEqualTo(1);
+    }
+
+    @Test
+    void multipleCardsCheckInUsesOnlyTheSelectedCard() {
+        CardType timeType = cardTypeService.createCardType("多卡月卡", "期限卡", "199.00", 30, null);
+        CardType countType = cardTypeService.createCardType("多卡次卡", "次卡", "299.00", 365, 10);
+        Member member = memberService.createMember("多卡会员", "13800138015", "男", "");
+        LocalDate today = BusinessTime.today();
+
+        MemberCard timeCard = memberCardService.purchase(
+                member.getId(), timeType.getId(), today, null, "现金", "", "multi-buy-1", false);
+        MemberCard countCard = memberCardService.purchase(
+                member.getId(), countType.getId(), today, null, "现金", "", "multi-buy-2", false);
+        assertThat(countCard.getId()).isNotEqualTo(timeCard.getId());
+
+        CheckIn countCheck = checkInService.checkIn(countCard.getId(), "multi-check-1");
+        assertThat(countCheck.getCardId()).isEqualTo(countCard.getId());
+        assertThat(countCheck.getRemainingUsesAfter()).isEqualTo(9);
+        assertThat(memberCardService.getCard(countCard.getId()).getRemainingUses()).isEqualTo(9);
+        assertThat(memberCardService.getCard(timeCard.getId()).getStatus()).isEqualTo("正常");
+
+        CheckIn timeCheck = checkInService.checkIn(timeCard.getId(), "multi-check-2");
+        assertThat(timeCheck.getCardId()).isEqualTo(timeCard.getId());
+        assertThat(timeCheck.getDayKey()).isEqualTo(timeCard.getId() + ":" + today);
+        assertThat(memberCardService.getCard(countCard.getId()).getRemainingUses()).isEqualTo(9);
+        assertThat(checkInService.listByMember(member.getId())).hasSize(2);
     }
 
     @Test
@@ -180,6 +303,26 @@ class BackendBusinessTest {
         assertThatThrownBy(() -> checkInService.checkIn(card.getId(), "day-check-2"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("60秒内请勿重复打卡");
+    }
+
+    @Test
+    void transactionSearchFilterAndAmountSummaryUseActualAmounts() {
+        CardType cardType = cardTypeService.createCardType("统计测试卡", "期限卡", "100.00", 30, null);
+        Member member = memberService.createMember("统计会员", "13800138016", "男", "");
+
+        memberCardService.purchase(
+                member.getId(), cardType.getId(), null, null, "现金", "首次", "summary-token-1", false);
+        memberCardService.purchase(
+                member.getId(), cardType.getId(), null, "90.00", "微信", "优惠续费", "summary-token-2", true);
+
+        assertThat(transactionService.count("统计会员", "")).isEqualTo(2);
+        assertThat(transactionService.count("13800138016", "")).isEqualTo(2);
+        assertThat(transactionService.count("", "办卡")).isGreaterThanOrEqualTo(1);
+        assertThat(transactionService.search("统计会员", "续费", 1, 10)).hasSize(1);
+        assertThat(transactionService.sumAmountCents("办卡")).isGreaterThanOrEqualTo(10000L);
+        assertThat(transactionService.sumAmountCents("续费")).isGreaterThanOrEqualTo(9000L);
+        assertThat(transactionService.sumAmountCents(""))
+                .isEqualTo(transactionService.sumAmountCents("办卡") + transactionService.sumAmountCents("续费"));
     }
 
     @Test

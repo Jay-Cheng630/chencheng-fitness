@@ -13,7 +13,7 @@
     <div class="main">
         <header class="topbar">
             <div class="page-title">会员详情</div>
-            <div class="topbar-note">第 3 阶段：会员管理</div>
+            <div class="topbar-note">第 4 阶段：办卡与续费</div>
         </header>
 
         <main class="content">
@@ -28,6 +28,7 @@
                     </div>
                     <div class="detail-actions">
                         <a class="btn btn-secondary" th:href="@{/members}">返回列表</a>
+                        <a class="btn btn-primary" th:href="@{/purchase(memberId=${member.id})}">办卡/续费</a>
                         <a class="btn btn-secondary" th:href="@{/members/{id}/edit(id=${member.id})}">修改资料</a>
                         <form class="inline-form" method="post"
                               th:action="@{/members/{id}/toggle(id=${member.id})}">
@@ -83,7 +84,7 @@
 
                 <div th:if="${#lists.isEmpty(cards)}" class="empty-state">
                     <div class="empty-title">还没有持卡记录</div>
-                    <div class="empty-desc">办卡和续费功能接入页面后，可以在这里查看会员的卡。</div>
+                    <div class="empty-desc">点击上方“办卡/续费”，可以为该会员办理会员卡或续费。</div>
                 </div>
 
                 <div th:unless="${#lists.isEmpty(cards)}" class="table-wrap">
@@ -111,8 +112,8 @@
                             <td th:text="${card.priceYuan} + ' 元'"></td>
                             <td>
                                 <span class="badge"
-                                      th:classappend="${card.status == '正常' ? ' badge-active' : (card.status == '已用完' ? ' badge-used' : ' badge-inactive')}"
-                                      th:text="${card.status}"></span>
+                                      th:classappend="${card.displayStatus == '正常' ? ' badge-active' : (card.displayStatus == '未生效' ? ' badge-warning' : (card.displayStatus == '已停用' ? ' badge-inactive' : ' badge-used'))}"
+                                      th:text="${card.displayStatus}"></span>
                             </td>
                         </tr>
                         </tbody>
@@ -128,7 +129,7 @@
 
                 <div th:if="${#lists.isEmpty(checkIns)}" class="empty-state">
                     <div class="empty-title">还没有打卡记录</div>
-                    <div class="empty-desc">到店打卡功能接入页面后，这里会显示该会员的到店记录。</div>
+                    <div class="empty-desc">到店打卡后会在这里显示每条记录及使用的会员卡。</div>
                 </div>
 
                 <div th:unless="${#lists.isEmpty(checkIns)}" class="table-wrap">

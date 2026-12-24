@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -41,7 +40,7 @@ public class MemberCardService {
     }
 
     /**
-     * 办卡或续费：一张新卡对应一条交易，卡和交易在同一个事务里写入。
+     * 办卡或续费，会员卡变动和交易记录在同一个事务里完成。
      */
     @Transactional
     public MemberCard purchase(long memberId,
@@ -76,9 +75,6 @@ public class MemberCardService {
             throw new IllegalArgumentException("卡种已停用，不能办理");
         }
 
-        LocalDate actualStart = startDate == null ? BusinessTime.today() : startDate;
-        LocalDate actualEnd = actualStart.plusDays(cardType.getValidDays() - 1L);
-
         int standardPriceCents = cardType.getPriceCents();
         int amountCents = amountYuan == null || amountYuan.isBlank()
                 ? standardPriceCents
@@ -94,36 +90,20 @@ public class MemberCardService {
             throw new IllegalArgumentException("备注不能超过500个字");
         }
 
-        boolean priceDiff = amountCents != standardPriceCents;
-        boolean overlap = memberCardRepository.countOverlapping(memberId, actualStart, actualEnd) > 0;
-        if ((priceDiff || overlap) && !confirmed) {
-            List<String> reasons = new ArrayList<>();
-            if (priceDiff) {
-                reasons.add("实收金额与标准价不同");
-            }
-            if (overlap) {
-                reasons.add("新卡有效期与已有卡重叠");
-            }
-            throw new IllegalArgumentException(String.join("，", reasons) + "，请核对后勾选确认");
+        if (amountCents != standardPriceCents && !confirmed) {
+            throw new IllegalArgumentException("实收金额与标准价不同，请核对后勾选确认");
         }
 
-        String transactionType = memberCardRepository.countByMemberId(memberId) > 0 ? "续费" : "办卡";
+        LocalDate today = BusinessTime.today();
         LocalDateTime now = BusinessTime.now();
+        String transactionType = memberCardRepository.countByMemberId(memberId) > 0 ? "续费" : "办卡";
 
-        MemberCard card = new MemberCard();
-        card.setCardNumber(CodeGenerator.next("C"));
-        card.setMemberId(memberId);
-        card.setCardTypeId(cardTypeId);
-        card.setCardTypeName(cardType.getName());
-        card.setCardKind(cardType.getKind());
-        card.setPriceCents(standardPriceCents);
-        card.setValidDays(cardType.getValidDays());
-        card.setTotalUses(cardType.getTotalUses());
-        card.setRemainingUses("次卡".equals(cardType.getKind()) ? cardType.getTotalUses() : null);
-        card.setStartDate(actualStart);
-        card.setEndDate(actualEnd);
-        card.setStatus("正常");
-        long cardId = memberCardRepository.insert(card);
+        long cardId;
+        if ("次卡".equals(cardType.getKind())) {
+            cardId = saveOrRenewCountCard(memberId, cardType, startDate, today);
+        } else {
+            cardId = saveDurationCard(memberId, cardType, startDate, today);
+        }
 
         TransactionRecord record = new TransactionRecord();
         record.setTransactionNumber(CodeGenerator.next("T"));
@@ -143,6 +123,91 @@ public class MemberCardService {
         transactionRepository.insert(record);
 
         return getCard(cardId);
+    }
+
+    /**
+     * 期限卡：办理当天算第一天；未到期续费从原到期日次日开始；已过期续费从今天重新开始。
+     */
+    private long saveDurationCard(long memberId, CardType cardType, LocalDate requestedStartDate, LocalDate today) {
+        List<MemberCard> cards = memberCardRepository.findByMemberId(memberId);
+        LocalDate latestEnd = null;
+        for (MemberCard card : cards) {
+            if ("期限卡".equals(card.getCardKind()) && "正常".equals(card.getStatus())) {
+                if (latestEnd == null || card.getEndDate().isAfter(latestEnd)) {
+                    latestEnd = card.getEndDate();
+                }
+            }
+        }
+
+        LocalDate actualStart;
+        if (latestEnd == null) {
+            actualStart = requestedStartDate == null ? today : requestedStartDate;
+        } else if (latestEnd.isBefore(today)) {
+            actualStart = today;
+        } else {
+            actualStart = latestEnd.plusDays(1);
+        }
+        LocalDate actualEnd = actualStart.plusDays(cardType.getValidDays() - 1L);
+
+        MemberCard card = new MemberCard();
+        card.setCardNumber(CodeGenerator.next("C"));
+        card.setMemberId(memberId);
+        card.setCardTypeId(cardType.getId());
+        card.setCardTypeName(cardType.getName());
+        card.setCardKind(cardType.getKind());
+        card.setPriceCents(cardType.getPriceCents());
+        card.setValidDays(cardType.getValidDays());
+        card.setTotalUses(null);
+        card.setRemainingUses(null);
+        card.setStartDate(actualStart);
+        card.setEndDate(actualEnd);
+        card.setStatus("正常");
+        return memberCardRepository.insert(card);
+    }
+
+    /**
+     * 次卡：首次办卡新增一张卡；续费在同一张卡上增加剩余次数和累计总次数。
+     */
+    private long saveOrRenewCountCard(long memberId, CardType cardType,
+                                      LocalDate requestedStartDate, LocalDate today) {
+        MemberCard existing = memberCardRepository
+                .findLatestByMemberAndType(memberId, cardType.getId())
+                .orElse(null);
+
+        if (existing == null) {
+            LocalDate start = requestedStartDate == null ? today : requestedStartDate;
+            LocalDate end = start.plusDays(cardType.getValidDays() - 1L);
+
+            MemberCard card = new MemberCard();
+            card.setCardNumber(CodeGenerator.next("C"));
+            card.setMemberId(memberId);
+            card.setCardTypeId(cardType.getId());
+            card.setCardTypeName(cardType.getName());
+            card.setCardKind(cardType.getKind());
+            card.setPriceCents(cardType.getPriceCents());
+            card.setValidDays(cardType.getValidDays());
+            card.setTotalUses(cardType.getTotalUses());
+            card.setRemainingUses(cardType.getTotalUses());
+            card.setStartDate(start);
+            card.setEndDate(end);
+            card.setStatus("正常");
+            return memberCardRepository.insert(card);
+        }
+
+        boolean expired = today.isAfter(existing.getEndDate());
+        LocalDate newStart = expired ? today : existing.getStartDate();
+        LocalDate newEnd = expired
+                ? today.plusDays(cardType.getValidDays() - 1L)
+                : existing.getEndDate().plusDays(cardType.getValidDays());
+        int newTotalUses = existing.getTotalUses() + cardType.getTotalUses();
+        int newRemainingUses = existing.getRemainingUses() + cardType.getTotalUses();
+
+        int rows = memberCardRepository.renewCountCard(
+                existing.getId(), newTotalUses, newRemainingUses, newStart, newEnd, "正常");
+        if (rows != 1) {
+            throw new IllegalStateException("更新次卡续费失败");
+        }
+        return existing.getId();
     }
 
     public MemberCard getCard(long id) {

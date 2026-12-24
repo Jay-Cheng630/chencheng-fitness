@@ -220,6 +220,17 @@ a {
     font-size: 12px;
 }
 
+.stat-value.stat-money {
+    font-size: 20px;
+    white-space: nowrap;
+    word-break: keep-all;
+}
+
+.stat-value.stat-small {
+    font-size: 20px;
+    line-height: 2.1;
+}
+
 .two-column {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -300,6 +311,16 @@ a {
 .search-form input[type="text"] {
     width: 280px;
     max-width: 100%;
+}
+
+.search-form select {
+    width: auto;
+    min-width: 110px;
+}
+
+.compact-select {
+    width: auto;
+    min-width: 110px;
 }
 
 input[type="text"],
@@ -455,6 +476,16 @@ textarea {
     color: #991b1b;
 }
 
+.badge-warning {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.badge-renew {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
 .pagination {
     display: flex;
     align-items: center;
@@ -502,6 +533,31 @@ textarea {
     align-items: center;
     gap: 10px;
     margin-top: 20px;
+}
+
+.checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.checkbox-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex: 0 0 auto;
+}
+
+.form-group.checkbox-row label {
+    display: inline;
+    margin: 0;
+    font-weight: 500;
+    color: #374151;
+}
+
+.money-cell {
+    font-weight: 600;
+    color: #0f766e;
 }
 
 .detail-head {

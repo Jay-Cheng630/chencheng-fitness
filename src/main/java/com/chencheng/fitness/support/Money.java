@@ -39,6 +39,13 @@ public final class Money {
      * 把整数分格式化成两位小数的元，例如 19900 -> "199.00"。
      */
     public static String formatCents(int cents) {
+        return formatCents((long) cents);
+    }
+
+    /**
+     * 金额合计可能超过 int，提供 long 版本，同样用 BigDecimal 格式化。
+     */
+    public static String formatCents(long cents) {
         return BigDecimal.valueOf(cents, 2).toPlainString();
     }
 }
