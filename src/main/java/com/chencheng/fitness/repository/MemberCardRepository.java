@@ -51,6 +51,49 @@ public class MemberCardRepository {
         return count == null ? 0 : count;
     }
 
+    /**
+     * 有效会员：会员状态正常，并且至少有一张当前在有效期内、可用的会员卡。
+     * 次卡还要有剩余次数，期限卡只要在有效期内即可。
+     */
+    public int countValidMembers(LocalDate today) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(DISTINCT c.member_id) FROM member_cards c "
+                        + "JOIN members m ON c.member_id = m.id "
+                        + "WHERE m.active = TRUE AND c.status = '正常' "
+                        + "AND c.start_date <= ? AND c.end_date >= ? "
+                        + "AND (c.card_kind = '期限卡' OR COALESCE(c.remaining_uses, 0) > 0)",
+                Integer.class, Date.valueOf(today), Date.valueOf(today));
+        return count == null ? 0 : count;
+    }
+
+    public int countExpiringMembers(LocalDate today, LocalDate until) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(DISTINCT c.member_id) FROM member_cards c "
+                        + "JOIN members m ON c.member_id = m.id "
+                        + "WHERE m.active = TRUE AND c.status = '正常' "
+                        + "AND c.start_date <= ? AND c.end_date >= ? AND c.end_date <= ? "
+                        + "AND (c.card_kind = '期限卡' OR COALESCE(c.remaining_uses, 0) > 0)",
+                Integer.class, Date.valueOf(today), Date.valueOf(today), Date.valueOf(until));
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * 即将到期会员列表，按会员合并，同一会员多张卡快到期时只显示一行和最早到期日。
+     */
+    public List<MemberCard> findExpiringMembers(LocalDate today, LocalDate until, int limit) {
+        return jdbcTemplate.query(
+                "SELECT c.member_id, m.member_number, m.name AS member_name, m.phone AS member_phone, "
+                        + "MIN(c.end_date) AS end_date, COUNT(*) AS expiring_card_count "
+                        + "FROM member_cards c JOIN members m ON c.member_id = m.id "
+                        + "WHERE m.active = TRUE AND c.status = '正常' "
+                        + "AND c.start_date <= ? AND c.end_date >= ? AND c.end_date <= ? "
+                        + "AND (c.card_kind = '期限卡' OR COALESCE(c.remaining_uses, 0) > 0) "
+                        + "GROUP BY c.member_id, m.member_number, m.name, m.phone "
+                        + "ORDER BY MIN(c.end_date) ASC, c.member_id ASC LIMIT ?",
+                this::mapExpiringRow,
+                Date.valueOf(today), Date.valueOf(today), Date.valueOf(until), limit);
+    }
+
     public Optional<MemberCard> findLatestByMemberAndType(long memberId, long cardTypeId) {
         List<MemberCard> list = jdbcTemplate.query(
                 "SELECT " + COLUMNS + " FROM member_cards "
@@ -135,6 +178,17 @@ public class MemberCardRepository {
         card.setEndDate(rs.getObject("end_date", LocalDate.class));
         card.setStatus(rs.getString("status"));
         card.setCreatedAt(rs.getTimestamp("created_at").toLocalDateTime());
+        return card;
+    }
+
+    private MemberCard mapExpiringRow(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+        MemberCard card = new MemberCard();
+        card.setMemberId(rs.getLong("member_id"));
+        card.setMemberNumber(rs.getString("member_number"));
+        card.setMemberName(rs.getString("member_name"));
+        card.setMemberPhone(rs.getString("member_phone"));
+        card.setEndDate(rs.getObject("end_date", LocalDate.class));
+        card.setExpiringCardCount(rs.getInt("expiring_card_count"));
         return card;
     }
 }

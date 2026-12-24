@@ -56,6 +56,7 @@ public class TransactionPageController {
         model.addAttribute("issueAmountYuan", Money.formatCents(transactionService.sumAmountCents("办卡")));
         model.addAttribute("renewAmountYuan", Money.formatCents(transactionService.sumAmountCents("续费")));
         model.addAttribute("totalAmountYuan", Money.formatCents(transactionService.sumAmountCents("")));
+        model.addAttribute("monthAmountYuan", Money.formatCents(transactionService.sumCurrentMonthIncomeCents()));
         return "transactions/list";
     }
 }

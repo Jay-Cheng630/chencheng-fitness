@@ -2,8 +2,11 @@ package com.chencheng.fitness.service;
 
 import com.chencheng.fitness.model.TransactionRecord;
 import com.chencheng.fitness.repository.TransactionRepository;
+import com.chencheng.fitness.support.BusinessTime;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -41,6 +44,16 @@ public class TransactionService {
 
     public long sumAmountCents(String transactionType) {
         return transactionRepository.sumAmountCents(transactionType);
+    }
+
+    /**
+     * 本月办卡和续费登记的实收合计：从本月 1 日 00:00（含）到下月 1 日 00:00（不含）。
+     */
+    public long sumCurrentMonthIncomeCents() {
+        LocalDate today = BusinessTime.today();
+        LocalDateTime monthStart = today.withDayOfMonth(1).atStartOfDay();
+        LocalDateTime nextMonthStart = monthStart.plusMonths(1);
+        return transactionRepository.sumAmountCentsBetween(monthStart, nextMonthStart);
     }
 
     public int totalPages(int count, int pageSize) {

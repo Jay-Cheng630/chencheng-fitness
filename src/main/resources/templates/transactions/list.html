@@ -3,17 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>办卡与续费记录 - 陈程健身</title>
+    <title>收费记录 - 陈程健身</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
 </head>
 <body>
 <div class="layout">
-    <aside th:replace="~{fragments/sidebar :: sidebar('records')}"></aside>
+    <aside th:replace="~{fragments/sidebar :: sidebar('transactions')}"></aside>
 
     <div class="main">
         <header class="topbar">
-            <div class="page-title">办卡与续费记录</div>
-            <div class="topbar-note">第 5 阶段：到店打卡</div>
+            <div class="page-title">收费记录</div>
         </header>
 
         <main class="content">
@@ -34,16 +33,16 @@
                     <div class="stat-note" th:text="'续费 ' + ${renewCount} + ' 笔'"></div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-label">统计口径</div>
-                    <div class="stat-value stat-small">本地登记</div>
-                    <div class="stat-note">按实际实收金额合计，不受卡种调价影响</div>
+                    <div class="stat-label">本月实收</div>
+                    <div class="stat-value stat-money" th:text="${monthAmountYuan} + ' 元'">0.00 元</div>
+                    <div class="stat-note">本月办卡及续费登记合计</div>
                 </div>
             </section>
 
             <section class="card table-card">
                 <div class="card-head">
                     <div>
-                        <h2>办卡和续费记录</h2>
+                        <h2>办卡和续费收费记录</h2>
                         <span class="muted" th:text="'共 ' + ${totalItems} + ' 条匹配记录'"></span>
                     </div>
                     <a class="btn btn-primary btn-sm" th:href="@{/purchase}">去办卡/续费</a>
@@ -123,7 +122,7 @@
                      th:text="'第 ' + ${page} + ' / ' + ${totalPages} + ' 页，每页 ' + ${pageSize} + ' 条'"></div>
 
                 <div class="notice">
-                    每条记录保存办理时的卡种和价格，之后修改卡种价格不会改变这里的金额。统计金额按实际登记的实收金额汇总。
+                    每条记录保留办理时的卡种和价格，后续调整卡种价格不影响历史记录。统计金额按实际登记的实收金额汇总。
                 </div>
             </section>
         </main>

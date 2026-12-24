@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>首页 - 陈程健身</title>
+    <title>工作台 - 陈程健身</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
 </head>
 <body>
@@ -12,71 +12,115 @@
 
     <div class="main">
         <header class="topbar">
-            <div class="page-title">首页</div>
-            <div class="topbar-note">第 5 阶段：到店打卡</div>
+            <div class="page-title">工作台</div>
+            <div class="topbar-actions">
+                <a class="btn btn-secondary btn-sm" th:href="@{/purchase}">办卡续费</a>
+                <a class="btn btn-primary btn-sm" th:href="@{/check-in}">会员打卡</a>
+            </div>
         </header>
 
         <main class="content">
-            <section class="welcome card">
-                <div>
-                    <h1>欢迎使用陈程健身管理系统</h1>
-                    <p>当前版本完成了会员、卡种、办卡与续费、到店打卡、交易记录查询和实收金额统计。每位会员每天最多成功打卡一次，次卡扣次和保存打卡记录在同一个事务中完成。</p>
-                </div>
-                <div class="stage-badge">到店打卡已上线</div>
-            </section>
-
             <section class="stats">
-                <div class="stat-card">
-                    <div class="stat-label">今日到店</div>
-                    <div class="stat-value">—</div>
-                    <div class="stat-note">人次，可在到店打卡页操作和查看</div>
+                <div class="stat-card accent">
+                    <div class="stat-label">今日到店人数</div>
+                    <div class="stat-value"><span th:text="${todayVisits}">0</span><span class="stat-unit">人</span></div>
+                    <div class="stat-note">按会员去重统计</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-label">有效会员</div>
-                    <div class="stat-value">—</div>
-                    <div class="stat-note">人，首页统计后续接入</div>
+                    <div class="stat-label">有效会员人数</div>
+                    <div class="stat-value"><span th:text="${validMembers}">0</span><span class="stat-unit">人</span></div>
+                    <div class="stat-note">会员正常且持有效卡</div>
+                </div>
+                <div class="stat-card accent-orange">
+                    <div class="stat-label">即将到期会员</div>
+                    <div class="stat-value"><span th:text="${expiringMembers}">0</span><span class="stat-unit">人</span></div>
+                    <div class="stat-note" th:text="${expiringDays} + ' 天内到期的会员卡'">7 天内到期的会员卡</div>
                 </div>
                 <div class="stat-card">
-                    <div class="stat-label">7 天内到期</div>
-                    <div class="stat-value">—</div>
-                    <div class="stat-note">张，到期提醒后续接入</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-label">累计实收</div>
-                    <div class="stat-value">—</div>
-                    <div class="stat-note">元，可在记录查询页查看实际合计</div>
+                    <div class="stat-label">本月办卡及续费收入</div>
+                    <div class="stat-value stat-money"><span th:text="${monthIncomeYuan}">0.00</span><span class="stat-unit">元</span></div>
+                    <div class="stat-note">按本地登记的实收金额合计</div>
                 </div>
             </section>
 
-            <section class="two-column">
-                <div class="card">
-                    <h2>本阶段已完成</h2>
-                    <ul class="check-list">
-                        <li>到店打卡：输入手机号或会员编号查找会员，展示会员卡状态、有效期和剩余次数</li>
-                        <li>打卡规则：每位会员每天最多成功打卡一次，重复打卡不扣次、不重复记录</li>
-                        <li>次卡打卡：条件扣减剩余次数，用完标记“已用完”，扣次和记录在同一事务</li>
-                        <li>并发和重复提交：Session 令牌、数据库唯一索引和事务共同保证数据一致</li>
-                    </ul>
-                </div>
-                <div class="card">
-                    <h2>下一步计划</h2>
-                    <ul class="plan-list">
-                        <li>管理员首次创建和登录</li>
-                        <li>首页真实统计和今日到店记录</li>
-                        <li>打卡记录查询、办卡记录导出 CSV</li>
-                        <li>会员卡到期提醒和界面细节整理</li>
-                    </ul>
-                </div>
-            </section>
+            <section class="dashboard-grid">
+                <div class="card table-card dashboard-panel">
+                    <div class="card-head">
+                        <div class="card-head-left">
+                            <h2>最近打卡记录</h2>
+                            <span class="muted">最新 8 条</span>
+                        </div>
+                        <a class="panel-link" th:href="@{/records/check-ins}">查看全部</a>
+                    </div>
 
-            <section class="card table-card">
-                <div class="card-head">
-                    <h2>今日到店记录</h2>
-                    <span class="muted">按打卡时间倒序</span>
+                    <div th:if="${#lists.isEmpty(recentCheckIns)}" class="empty-state">
+                        <div class="empty-title">还没有打卡记录</div>
+                        <div class="empty-desc">会员到店打卡后，记录会显示在这里。</div>
+                    </div>
+
+                    <div th:unless="${#lists.isEmpty(recentCheckIns)}" class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                            <tr>
+                                <th>打卡时间</th>
+                                <th>会员</th>
+                                <th>卡种</th>
+                                <th>剩余次数</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="record : ${recentCheckIns}">
+                                <td th:text="${#temporals.format(record.checkInTime, 'MM-dd HH:mm')}"></td>
+                                <td>
+                                    <a class="table-link" th:href="@{/members/{id}(id=${record.memberId})}"
+                                       th:text="${record.memberName}"></a>
+                                    <span class="muted" th:text="${record.memberNumber}"></span>
+                                </td>
+                                <td th:text="${record.cardTypeName}"></td>
+                                <td th:text="${record.cardKind == '次卡' ? record.remainingUsesAfter + ' 次' : '不限次'}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-                <div class="empty-state">
-                    <div class="empty-title">首页今日到店列表后续接入</div>
-                    <div class="empty-desc">当前可以在“到店打卡”页完成打卡，在会员详情页查看该会员的打卡记录；首页真实统计和今日到店列表下一阶段接入。</div>
+
+                <div class="card table-card dashboard-panel">
+                    <div class="card-head">
+                        <div class="card-head-left">
+                            <h2>即将到期会员</h2>
+                            <span class="muted" th:text="${expiringDays} + ' 天内'">7 天内</span>
+                        </div>
+                        <a class="panel-link" th:href="@{/members}">会员列表</a>
+                    </div>
+
+                    <div th:if="${#lists.isEmpty(expiringCards)}" class="empty-state">
+                        <div class="empty-title" th:text="${expiringDays} + ' 天内没有到期会员'">7 天内没有到期会员</div>
+                        <div class="empty-desc">会员卡快到期时，会在这里提前显示。</div>
+                    </div>
+
+                    <div th:unless="${#lists.isEmpty(expiringCards)}" class="table-wrap">
+                        <table class="data-table expiring-table">
+                            <thead>
+                            <tr>
+                                <th>会员</th>
+                                <th>手机号</th>
+                                <th>最早到期日</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="card : ${expiringCards}">
+                                <td>
+                                    <a class="table-link" th:href="@{/members/{id}(id=${card.memberId})}"
+                                       th:text="${card.memberName}"></a>
+                                    <span class="muted" th:if="${card.expiringCardCount != null and card.expiringCardCount > 1}"
+                                          th:text="'（' + ${card.expiringCardCount} + ' 张卡）'"></span>
+                                </td>
+                                <td th:text="${card.memberPhone}"></td>
+                                <td th:text="${#temporals.format(card.endDate, 'yyyy-MM-dd')}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
         </main>

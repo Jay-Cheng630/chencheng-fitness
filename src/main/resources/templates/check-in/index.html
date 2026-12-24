@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>到店打卡 - 陈程健身</title>
+    <title>会员打卡 - 陈程健身</title>
     <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
 </head>
 <body>
@@ -12,8 +12,7 @@
 
     <div class="main">
         <header class="topbar">
-            <div class="page-title">到店打卡</div>
-            <div class="topbar-note">第 5 阶段：到店打卡</div>
+            <div class="page-title">会员打卡</div>
         </header>
 
         <main class="content">
@@ -53,7 +52,7 @@
                     <a th:if="${member != null}" class="btn btn-secondary" th:href="@{/check-in}">清空</a>
                 </form>
                 <div class="notice">
-                    每位会员每天最多成功打卡一次（演示规则）。当天重复打卡不会扣减次数，也不会重复统计到店人数；次卡扣减次数和保存打卡记录在同一个数据库事务中完成。
+                    每位会员每天最多成功打卡一次（演示规则）。当天重复打卡不会扣减次数，也不会重复统计到店人数。
                 </div>
             </section>
 

@@ -90,6 +90,17 @@ public class TransactionRepository {
         return total == null ? 0L : total;
     }
 
+    /**
+     * 统计指定时间段内登记的实收金额，开始时间包含、结束时间不包含。
+     */
+    public long sumAmountCentsBetween(java.time.LocalDateTime startTime, java.time.LocalDateTime endTime) {
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(SUM(amount_cents), 0) FROM transactions "
+                        + "WHERE transaction_time >= ? AND transaction_time < ?",
+                Long.class, Timestamp.valueOf(startTime), Timestamp.valueOf(endTime));
+        return total == null ? 0L : total;
+    }
+
     private void appendWhere(StringBuilder sql, List<Object> params, String keyword, String transactionType) {
         sql.append(" WHERE 1 = 1");
         if (keyword != null && !keyword.isBlank()) {

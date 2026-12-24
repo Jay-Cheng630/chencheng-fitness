@@ -6,22 +6,42 @@
         <div class="brand-mark">陈</div>
         <div>
             <div class="brand-name">陈程健身</div>
-            <div class="brand-sub">会员办卡与打卡管理</div>
+            <div class="brand-sub">前台管理系统</div>
         </div>
     </div>
 
     <nav class="nav">
-        <a class="nav-item" th:classappend="${active == 'home' ? ' active' : ''}" th:href="@{/}">首页</a>
-        <a class="nav-item" th:classappend="${active == 'members' ? ' active' : ''}" th:href="@{/members}">会员管理</a>
-        <a class="nav-item" th:classappend="${active == 'purchase' ? ' active' : ''}" th:href="@{/purchase}">办卡与续费</a>
-        <a class="nav-item" th:classappend="${active == 'checkin' ? ' active' : ''}" th:href="@{/check-in}">到店打卡</a>
-        <a class="nav-item" th:classappend="${active == 'records' ? ' active' : ''}" th:href="@{/records/transactions}">记录查询</a>
-        <a class="nav-item" th:classappend="${active == 'cardTypes' ? ' active' : ''}" th:href="@{/card-types}">卡种管理</a>
+        <a class="nav-item" th:classappend="${active == 'home' ? ' active' : ''}" th:href="@{/}">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9h13v-9"/><path d="M10 19v-5h4v5"/></svg>
+            <span>工作台</span>
+        </a>
+        <a class="nav-item" th:classappend="${active == 'members' ? ' active' : ''}" th:href="@{/members}">
+            <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.4-5 5.5-5s5.5 2 5.5 5"/><path d="M16 5.5a3 3 0 0 1 0 5.8"/><path d="M17.5 14.4c1.9.6 3 2.2 3 4.6"/></svg>
+            <span>会员管理</span>
+        </a>
+        <a class="nav-item" th:classappend="${active == 'purchase' ? ' active' : ''}" th:href="@{/purchase}">
+            <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M7 15h4"/></svg>
+            <span>办卡续费</span>
+        </a>
+        <a class="nav-item" th:classappend="${active == 'checkin' ? ' active' : ''}" th:href="@{/check-in}">
+            <svg class="nav-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.3 12.2 2.5 2.5 4.9-5.1"/></svg>
+            <span>会员打卡</span>
+        </a>
+        <a class="nav-item" th:classappend="${active == 'checkinRecords' ? ' active' : ''}" th:href="@{/records/check-ins}">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7"/><path d="M8.5 13h7"/><path d="M8.5 17h4"/></svg>
+            <span>打卡记录</span>
+        </a>
+        <a class="nav-item" th:classappend="${active == 'cardTypes' ? ' active' : ''}" th:href="@{/card-types}">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M4 6.5h16v11H4z"/><path d="M4 10h16"/><path d="M8 14h2"/></svg>
+            <span>卡种管理</span>
+        </a>
+        <a class="nav-item" th:classappend="${active == 'transactions' ? ' active' : ''}" th:href="@{/records/transactions}">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M7 5.5 12 3l5 2.5v13L12 21l-5-2.5z"/><path d="M12 7v10"/><path d="M14.5 9.2c0-1-1-1.7-2.5-1.7s-2.5.7-2.5 1.7 1 1.5 2.5 1.8 2.5.8 2.5 1.8-1 1.7-2.5 1.7-2.5-.7-2.5-1.7"/></svg>
+            <span>收费记录</span>
+        </a>
     </nav>
 
-    <div class="sidebar-foot">
-        本地系统 · 数据保存在本机
-    </div>
+    <div class="sidebar-foot">陈程健身 · 门店前台</div>
 </aside>
 </body>
 </html>

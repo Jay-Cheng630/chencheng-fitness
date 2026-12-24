@@ -22,6 +22,10 @@ public class MemberCard {
     private LocalDate endDate;
     private String status;
     private LocalDateTime createdAt;
+    private String memberName;
+    private String memberNumber;
+    private String memberPhone;
+    private Integer expiringCardCount;
 
     public Long getId() {
         return id;
@@ -154,5 +158,37 @@ public class MemberCard {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getMemberName() {
+        return memberName;
+    }
+
+    public void setMemberName(String memberName) {
+        this.memberName = memberName;
+    }
+
+    public String getMemberNumber() {
+        return memberNumber;
+    }
+
+    public void setMemberNumber(String memberNumber) {
+        this.memberNumber = memberNumber;
+    }
+
+    public String getMemberPhone() {
+        return memberPhone;
+    }
+
+    public void setMemberPhone(String memberPhone) {
+        this.memberPhone = memberPhone;
+    }
+
+    public Integer getExpiringCardCount() {
+        return expiringCardCount;
+    }
+
+    public void setExpiringCardCount(Integer expiringCardCount) {
+        this.expiringCardCount = expiringCardCount;
     }
 }

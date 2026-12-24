@@ -13,6 +13,12 @@ public class CheckIn {
     private String dayKey;
     private Integer remainingUsesAfter;
     private String requestToken;
+    private String memberName;
+    private String memberNumber;
+    private String memberPhone;
+    private String cardNumber;
+    private String cardTypeName;
+    private String cardKind;
 
     public Long getId() {
         return id;
@@ -76,5 +82,53 @@ public class CheckIn {
 
     public void setRequestToken(String requestToken) {
         this.requestToken = requestToken;
+    }
+
+    public String getMemberName() {
+        return memberName;
+    }
+
+    public void setMemberName(String memberName) {
+        this.memberName = memberName;
+    }
+
+    public String getMemberNumber() {
+        return memberNumber;
+    }
+
+    public void setMemberNumber(String memberNumber) {
+        this.memberNumber = memberNumber;
+    }
+
+    public String getMemberPhone() {
+        return memberPhone;
+    }
+
+    public void setMemberPhone(String memberPhone) {
+        this.memberPhone = memberPhone;
+    }
+
+    public String getCardNumber() {
+        return cardNumber;
+    }
+
+    public void setCardNumber(String cardNumber) {
+        this.cardNumber = cardNumber;
+    }
+
+    public String getCardTypeName() {
+        return cardTypeName;
+    }
+
+    public void setCardTypeName(String cardTypeName) {
+        this.cardTypeName = cardTypeName;
+    }
+
+    public String getCardKind() {
+        return cardKind;
+    }
+
+    public void setCardKind(String cardKind) {
+        this.cardKind = cardKind;
     }
 }

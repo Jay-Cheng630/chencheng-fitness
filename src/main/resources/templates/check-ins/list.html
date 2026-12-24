@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打卡记录 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('checkinRecords')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title">打卡记录</div>
+        </header>
+
+        <main class="content">
+            <section class="card table-card">
+                <div class="card-head">
+                    <div class="card-head-left">
+                        <h2>到店打卡记录</h2>
+                        <span class="muted" th:text="'共 ' + ${totalItems} + ' 条匹配记录'"></span>
+                    </div>
+                    <a class="btn btn-primary btn-sm" th:href="@{/check-in}">会员打卡</a>
+                </div>
+
+                <form class="search-form" method="get" th:action="@{/records/check-ins}">
+                    <input type="text" name="keyword" th:value="${keyword}"
+                           placeholder="会员姓名、手机号、编号、卡号或卡种" maxlength="50">
+                    <input type="date" name="date" th:value="${date}">
+                    <button type="submit" class="btn btn-primary">查询</button>
+                    <a class="btn btn-secondary" th:href="@{/records/check-ins}">重置</a>
+                </form>
+
+                <div th:if="${#lists.isEmpty(records)}" class="empty-state">
+                    <div class="empty-title"
+                         th:text="${#strings.isEmpty(keyword) and #strings.isEmpty(date)} ? '还没有打卡记录' : '没有找到匹配的打卡记录'"></div>
+                    <div class="empty-desc"
+                         th:text="${#strings.isEmpty(keyword) and #strings.isEmpty(date)} ? '完成一次会员打卡后，记录会显示在这里。' : '可以换个关键词或日期再查一次。'"></div>
+                </div>
+
+                <div th:unless="${#lists.isEmpty(records)}" class="table-wrap" style="margin-top: 12px;">
+                    <table class="data-table">
+                        <thead>
+                        <tr>
+                            <th>打卡时间</th>
+                            <th>会员</th>
+                            <th>手机号</th>
+                            <th>卡号</th>
+                            <th>卡种</th>
+                            <th>类型</th>
+                            <th>打卡后剩余次数</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="record : ${records}">
+                            <td th:text="${#temporals.format(record.checkInTime, 'yyyy-MM-dd HH:mm:ss')}"></td>
+                            <td>
+                                <a class="table-link" th:href="@{/members/{id}(id=${record.memberId})}"
+                                   th:text="${record.memberName}"></a>
+                                <span class="muted" th:text="${record.memberNumber}"></span>
+                            </td>
+                            <td th:text="${record.memberPhone}"></td>
+                            <td th:text="${record.cardNumber}"></td>
+                            <td th:text="${record.cardTypeName}"></td>
+                            <td th:text="${record.cardKind}"></td>
+                            <td th:text="${record.cardKind == '次卡' ? record.remainingUsesAfter + ' 次' : '不限次'}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination" th:if="${totalPages > 1}">
+                    <a class="btn btn-secondary btn-sm"
+                       th:classappend="${!hasPrevious ? ' disabled' : ''}"
+                       th:href="@{/records/check-ins(keyword=${keyword}, date=${date}, page=${page - 1})}">上一页</a>
+                    <span class="page-info" th:text="'第 ' + ${page} + ' / ' + ${totalPages} + ' 页'"></span>
+                    <a class="btn btn-secondary btn-sm"
+                       th:classappend="${!hasNext ? ' disabled' : ''}"
+                       th:href="@{/records/check-ins(keyword=${keyword}, date=${date}, page=${page + 1})}">下一页</a>
+                </div>
+                <div class="muted" th:if="${totalItems > 0}"
+                     th:text="'第 ' + ${page} + ' / ' + ${totalPages} + ' 页，每页 ' + ${pageSize} + ' 条'"></div>
+
+                <div class="notice">
+                    打卡记录只读，不提供修改或删除。每位会员每天最多成功打卡一次，重复打卡不会产生新记录。
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

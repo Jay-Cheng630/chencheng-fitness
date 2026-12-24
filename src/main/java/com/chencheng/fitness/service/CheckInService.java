@@ -192,4 +192,26 @@ public class CheckInService {
     public List<CheckIn> listAll() {
         return checkInRepository.findAll();
     }
+
+    /**
+     * 工作台今日到店人数：按会员去重，同一会员当天只算 1 人。
+     */
+    public int countTodayVisits() {
+        return checkInRepository.countDistinctMembersByDate(BusinessTime.today());
+    }
+
+    public List<CheckIn> listRecent(int limit) {
+        int safeLimit = Math.min(Math.max(limit, 1), 50);
+        return checkInRepository.findRecent(safeLimit);
+    }
+
+    public List<CheckIn> searchRecords(String keyword, LocalDate date, int page, int pageSize) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(pageSize, 1), 100);
+        return checkInRepository.searchPage(keyword, date, safeSize, (safePage - 1) * safeSize);
+    }
+
+    public int countRecords(String keyword, LocalDate date) {
+        return checkInRepository.count(keyword, date);
+    }
 }
