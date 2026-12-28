@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -377,6 +378,71 @@ class BackendBusinessTest {
         assertThat(transactionService.sumAmountCents("续费")).isGreaterThanOrEqualTo(9000L);
         assertThat(transactionService.sumAmountCents(""))
                 .isEqualTo(transactionService.sumAmountCents("办卡") + transactionService.sumAmountCents("续费"));
+    }
+
+    @Test
+    void expiryDayIsAllowedButNextDayIsRejected() {
+        CardType monthCard = cardTypeService.createCardType("到期边界月卡", "期限卡", "199.00", 30, null);
+        LocalDate today = BusinessTime.today();
+
+        Member lastValidDayMember = memberService.createMember("到期日当天会员", "13800138022", "男", "");
+        MemberCard lastValidDayCard = memberCardService.purchase(lastValidDayMember.getId(), monthCard.getId(),
+                today.minusDays(29), null, "现金", "", "expiry-token-1", false);
+        assertThat(lastValidDayCard.getEndDate()).isEqualTo(today);
+        assertThat(checkInService.checkIn(lastValidDayCard.getId(), "expiry-checkin-1")).isNotNull();
+
+        Member expiredMember = memberService.createMember("过期一天会员", "13800138023", "男", "");
+        MemberCard expiredCard = memberCardService.purchase(expiredMember.getId(), monthCard.getId(),
+                today.minusDays(30), null, "现金", "", "expiry-token-2", false);
+        assertThat(expiredCard.getEndDate()).isEqualTo(today.minusDays(1));
+        assertThatThrownBy(() -> checkInService.checkIn(expiredCard.getId(), "expiry-checkin-2"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("会员卡已过期");
+    }
+
+    @Test
+    void currentMonthIncomeUsesHalfOpenMonthBoundary() {
+        CardType monthCard = cardTypeService.createCardType("月收入边界月卡", "期限卡", "100.00", 30, null);
+        LocalDate today = BusinessTime.today();
+        LocalDateTime monthStart = today.withDayOfMonth(1).atStartOfDay();
+        LocalDateTime nextMonthStart = monthStart.plusMonths(1);
+
+        purchaseAt("月收入上月会员", "13800138030", "income-token-1", monthCard, monthStart.minusNanos(1_000_000));
+        purchaseAt("月收入月初会员", "13800138031", "income-token-2", monthCard, monthStart);
+        purchaseAt("月收入月末会员", "13800138032", "income-token-3", monthCard, nextMonthStart.minusNanos(1_000_000));
+        purchaseAt("月收入下月会员", "13800138033", "income-token-4", monthCard, nextMonthStart);
+
+        assertThat(transactionService.sumCurrentMonthIncomeCents()).isEqualTo(20000);
+    }
+
+    private void purchaseAt(String name, String phone, String token,
+                            CardType cardType, LocalDateTime transactionTime) {
+        Member member = memberService.createMember(name, phone, "男", "");
+        MemberCard card = memberCardService.purchase(
+                member.getId(), cardType.getId(), null, null, "现金", "", token, false);
+        jdbcTemplate.update("UPDATE transactions SET transaction_time = ? WHERE card_id = ?", transactionTime, card.getId());
+    }
+
+    @Test
+    void differentCardTypeIsNewPurchaseWhileSameTypeIsRenewal() {
+        CardType monthCard = cardTypeService.createCardType("分类测试月卡", "期限卡", "199.00", 30, null);
+        CardType countCard = cardTypeService.createCardType("分类测试次卡", "次卡", "299.00", 365, 10);
+        Member member = memberService.createMember("分类测试会员", "13800138024", "男", "");
+
+        MemberCard monthCardRecord = memberCardService.purchase(
+                member.getId(), monthCard.getId(), null, null, "现金", "", "type-token-1", false);
+        MemberCard countCardRecord = memberCardService.purchase(
+                member.getId(), countCard.getId(), null, null, "现金", "", "type-token-2", false);
+        MemberCard renewedCountCard = memberCardService.purchase(
+                member.getId(), countCard.getId(), null, null, "现金", "", "type-token-3", false);
+
+        // 办另一种卡是新办卡，不是在原月卡上续费；同一种次卡再次办理才是续费
+        assertThat(monthCardRecord.getId()).isNotEqualTo(countCardRecord.getId());
+        assertThat(renewedCountCard.getId()).isEqualTo(countCardRecord.getId());
+        List<TransactionRecord> records = transactionService.listByMember(member.getId());
+        assertThat(records).hasSize(3);
+        assertThat(records).extracting(TransactionRecord::getTransactionType)
+                .containsExactlyInAnyOrder("办卡", "办卡", "续费");
     }
 
     @Test

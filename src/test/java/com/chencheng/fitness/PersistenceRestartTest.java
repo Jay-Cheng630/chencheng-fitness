@@ -65,6 +65,30 @@ class PersistenceRestartTest {
         }
     }
 
+    @Test
+    void renamedDefaultCardTypeIsNotReinsertedOnRestart() {
+        String dbPath = tempDir.resolve("renamed-card-type-test").toAbsolutePath().toString().replace('\\', '/');
+        String url = "jdbc:h2:file:" + dbPath + ";DB_CLOSE_ON_EXIT=FALSE;WRITE_DELAY=0";
+
+        try (ConfigurableApplicationContext first = start(url)) {
+            CardTypeService cardTypeService = first.getBean(CardTypeService.class);
+            CardType monthCard = cardTypeService.listAll().stream()
+                    .filter(item -> item.getName().equals("月卡"))
+                    .findFirst().orElseThrow();
+            cardTypeService.updateCardType(monthCard.getId(), "标准月卡", "期限卡", "199.00", 30, null);
+            assertThat(cardTypeService.listAll()).extracting(CardType::getName)
+                    .containsExactlyInAnyOrder("标准月卡", "季卡", "年卡", "次卡");
+        }
+
+        try (ConfigurableApplicationContext second = start(url)) {
+            CardTypeService cardTypeService = second.getBean(CardTypeService.class);
+            assertThat(cardTypeService.listAll()).hasSize(4);
+            assertThat(cardTypeService.listAll()).extracting(CardType::getName)
+                    .contains("标准月卡")
+                    .doesNotContain("月卡");
+        }
+    }
+
     private ConfigurableApplicationContext start(String url) {
         return new SpringApplicationBuilder(ChenchengFitnessApplication.class)
                 .web(WebApplicationType.NONE)

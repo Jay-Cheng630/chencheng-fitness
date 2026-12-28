@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>页面提示 - 陈程健身</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}" href="/css/app.css">
+</head>
+<body>
+<div class="layout">
+    <aside th:replace="~{fragments/sidebar :: sidebar('')}"></aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="page-title">页面提示</div>
+        </header>
+
+        <main class="content">
+            <section class="card">
+                <div class="empty-state">
+                    <div class="empty-title"
+                         th:text="${status != null and status == 404} ? '页面不存在' : '暂时无法完成这个操作'">页面不存在</div>
+                    <div class="empty-desc"
+                         th:text="${status != null and status == 404} ? '请检查访问地址是否正确，或返回工作台继续操作。' : '请稍后重试，或返回工作台重新操作。'">请检查访问地址是否正确，或返回工作台继续操作。</div>
+                    <div style="margin-top: 14px;">
+                        <a class="btn btn-primary" th:href="@{/}">返回工作台</a>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

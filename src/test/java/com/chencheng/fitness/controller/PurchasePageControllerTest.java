@@ -170,6 +170,43 @@ class PurchasePageControllerTest {
     }
 
     @Test
+    void differentCardTypeShowsCardIssuedInsteadOfRenewalMessage() throws Exception {
+        CardType monthCard = cardTypeService.listAll().stream()
+                .filter(item -> item.getName().equals("月卡")).findFirst().orElseThrow();
+        CardType countCard = cardTypeService.listAll().stream()
+                .filter(item -> item.getName().equals("次卡")).findFirst().orElseThrow();
+        Member member = memberService.createMember("多卡种页面会员", "13800138025", "男", "");
+        MockHttpSession session = new MockHttpSession();
+
+        MvcResult monthPage = mockMvc.perform(get("/purchase").param("memberId", member.getId().toString()).session(session))
+                .andReturn();
+        String monthToken = (String) monthPage.getModelAndView().getModel().get("formToken");
+        mockMvc.perform(post("/purchase").session(session)
+                        .param("memberId", member.getId().toString())
+                        .param("cardTypeId", monthCard.getId().toString())
+                        .param("amountYuan", "199.00")
+                        .param("paymentMethod", "现金")
+                        .param("formToken", monthToken))
+                .andExpect(flash().attribute("message", "办卡成功，会员卡已生成"));
+
+        MvcResult countPage = mockMvc.perform(get("/purchase").param("memberId", member.getId().toString()).session(session))
+                .andReturn();
+        String countToken = (String) countPage.getModelAndView().getModel().get("formToken");
+        mockMvc.perform(post("/purchase").session(session)
+                        .param("memberId", member.getId().toString())
+                        .param("cardTypeId", countCard.getId().toString())
+                        .param("amountYuan", "299.00")
+                        .param("paymentMethod", "微信")
+                        .param("formToken", countToken))
+                .andExpect(flash().attribute("message", "办卡成功，会员卡已生成"));
+
+        assertThat(memberCardService.listCardsByMember(member.getId())).hasSize(2);
+        assertThat(transactionService.listByMember(member.getId()))
+                .extracting(TransactionRecord::getTransactionType)
+                .containsExactlyInAnyOrder("办卡", "办卡");
+    }
+
+    @Test
     void purchasePageShowsInactiveMemberNoticeAndRejectsSubmission() throws Exception {
         Member member = memberService.createMember("停用页面会员", "13800138022", "男", "");
         memberService.toggleActive(member.getId());

@@ -102,13 +102,13 @@ public class PurchasePageController {
             return "redirect:/purchase?memberId=" + memberId;
         }
 
-        boolean hadCard = false;
+        boolean renewal = false;
         try {
-            hadCard = !memberCardService.listCardsByMember(memberId).isEmpty();
+            renewal = memberCardService.isRenewal(memberId, cardTypeId);
             MemberCard card = memberCardService.purchase(
                     memberId, cardTypeId, null, amountYuan, paymentMethod, note, formToken, confirmed);
             session.removeAttribute(PURCHASE_TOKEN);
-            redirectAttributes.addFlashAttribute("message", hadCard ? "续费成功，会员卡已更新" : "办卡成功，会员卡已生成");
+            redirectAttributes.addFlashAttribute("message", renewal ? "续费成功，会员卡已更新" : "办卡成功，会员卡已生成");
             return "redirect:/purchase?memberId=" + memberId + "&cardId=" + card.getId();
         } catch (IllegalArgumentException e) {
             return showFormAgain(memberId, cardTypeId, amountYuan, paymentMethod, note, confirmed, formToken,

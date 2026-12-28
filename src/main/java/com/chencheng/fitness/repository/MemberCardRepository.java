@@ -51,6 +51,13 @@ public class MemberCardRepository {
         return count == null ? 0 : count;
     }
 
+    public boolean existsByMemberAndType(long memberId, long cardTypeId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM member_cards WHERE member_id = ? AND card_type_id = ?",
+                Integer.class, memberId, cardTypeId);
+        return count != null && count > 0;
+    }
+
     /**
      * 有效会员：会员状态正常，并且至少有一张当前在有效期内、可用的会员卡。
      * 次卡还要有剩余次数，期限卡只要在有效期内即可。

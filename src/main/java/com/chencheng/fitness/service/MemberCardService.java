@@ -96,7 +96,8 @@ public class MemberCardService {
 
         LocalDate today = BusinessTime.today();
         LocalDateTime now = BusinessTime.now();
-        String transactionType = memberCardRepository.countByMemberId(memberId) > 0 ? "续费" : "办卡";
+        // 同一卡种再次办理才是续费；会员已有月卡后再办一张次卡属于新办卡
+        String transactionType = isRenewal(memberId, cardTypeId) ? "续费" : "办卡";
 
         long cardId;
         if ("次卡".equals(cardType.getKind())) {
@@ -213,6 +214,10 @@ public class MemberCardService {
     public MemberCard getCard(long id) {
         return memberCardRepository.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("会员卡不存在"));
+    }
+
+    public boolean isRenewal(long memberId, long cardTypeId) {
+        return memberCardRepository.existsByMemberAndType(memberId, cardTypeId);
     }
 
     public List<MemberCard> listCardsByMember(long memberId) {
