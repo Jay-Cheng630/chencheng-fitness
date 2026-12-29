@@ -1,0 +1,41 @@
+陈程健身 - Windows 运行说明
+
+一、运行环境
+Windows 10/11 x64，已安装 Java 17 或更高版本。打开命令行输入 java -version 应能看到 17 或更高。
+不需要安装 MySQL，不需要联网下载依赖；页面样式、脚本和图标都已打包在 JAR 内。
+
+二、文件
+chencheng-fitness-0.1.0.jar  程序
+start.bat                     双击启动正式模式（使用 data 目录，8080 端口）
+start-demo.bat                双击启动演示模式（使用 data-demo 目录，8080 端口）
+start.ps1                     启动脚本的主体，由两个 bat 调用，请不要单独删除
+
+三、启动
+1. 双击 start.bat，等待窗口出现“正在启动陈程健身，请稍候...”，浏览器打开 http://127.0.0.1:8080/
+2. 演示时双击 start-demo.bat。第一次启动会生成 12 名虚构演示会员，已有演示数据时不会重复插入，也不会修改正式库。
+3. 指定端口：在命令行进入本目录后执行
+   start.bat 8081
+   start-demo.bat 8081
+   或
+   java -jar chencheng-fitness-0.1.0.jar
+   java -jar chencheng-fitness-0.1.0.jar --spring.profiles.active=demo --server.port=8081
+
+需要停止程序时，在启动窗口按 Ctrl+C 或直接关闭窗口。
+程序只监听本机 127.0.0.1，H2 控制台已关闭；当前版本没有管理员登录。
+
+四、数据位置
+正式库：data\fitness.mv.db
+演示库：data-demo\fitness-demo.mv.db
+数据库目录相对启动命令所在的当前目录生成，不会上传到 GitHub。演示库和正式库完全分开。
+
+五、常见问题
+1. 端口被占用：关闭之前运行的陈程健身窗口，或换端口启动，例如 start.bat 8081，浏览器地址改成 http://127.0.0.1:8081/
+2. 提示没有找到 Java：安装 Java 17 并重新打开窗口；或者把 JDK 的 bin 目录加入 Path，或者设置 JAVA_HOME。
+3. 提示数据库被占用：先关闭另一个正在运行的陈程健身程序。不要删除 data 目录。
+4. 浏览器没有自动打开：手动打开浏览器，在地址栏输入窗口里显示的 http://127.0.0.1:8080/。
+5. 演示库用久了会员卡过期或当天已打卡：这是正常业务状态。可换一个未打卡会员，或新建会员；不要在正式库上做演示。
+6. 控制台中文显示成乱码：这是旧版 Windows 控制台字体原因，不影响网页和功能；可右键窗口标题→属性→字体改成新宋体或 Consolas 后重开。
+
+六、从源码启动（可选）
+用 IntelliJ IDEA 打开源码目录，运行 com.chencheng.fitness.ChenchengFitnessApplication 的 main 方法。
+或者命令行执行 mvnw.cmd -B -ntp test 和 mvnw.cmd -B -DskipTests package。
