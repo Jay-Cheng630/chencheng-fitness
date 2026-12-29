@@ -1,4 +1,4 @@
--- 管理员账号：只区分未登录和已登录，不做多角色权限
+-- 预留管理员表：当前版本没有实现管理员登录
 CREATE TABLE IF NOT EXISTS admins (
     username VARCHAR(50) PRIMARY KEY,
     password_hash VARCHAR(100) NOT NULL,

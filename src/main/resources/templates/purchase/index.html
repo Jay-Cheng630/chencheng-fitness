@@ -148,7 +148,7 @@
                 <section th:if="${selectedMember.active and !#lists.isEmpty(cardTypes)}" class="card form-card">
                     <div class="card-head">
                         <h2>办理会员卡</h2>
-                        <span class="muted" th:text="${#lists.isEmpty(cards)} ? '本次记为办卡' : '本次记为续费'"></span>
+                        <span class="muted">已有同卡种记为续费，首次办理该卡种记为办卡</span>
                     </div>
 
                     <form method="post" th:action="@{/purchase}" id="purchaseForm" novalidate>
